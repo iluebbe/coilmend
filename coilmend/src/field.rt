@@ -1,0 +1,26 @@
+//! The field of 256 elements that QR codes use. Adding is `^`, and so is taking away.
+
+ghost { use Rattle.coilmend.specs.Field as twin };
+
+/// Times 2, which is x.
+pub fn double(a: u8) -> u8
+    ensures { result ≡ twin.double a }
+{
+    if a < 128 { a * 2 } else { (a - 128) * 2 ^ 29 }
+}
+
+pub fn times(a: u8, b: u8) -> u8
+    ensures { result ≡ twin.times a b }
+{
+    let mut product = 0;
+    let mut part = a;
+    let mut left = b;
+    'bits: for _ in 0..8 {
+        if left % 2 == 1 {
+            product ^= part;
+        }
+        part = double(part);
+        left /= 2;
+    }
+    product
+}

@@ -1,0 +1,43 @@
+//! Examples from outside, and damage that has to show.
+
+use crate::{code, field};
+
+#[test]
+#[partial]
+fn the_field_wraps_around() {
+    assert!(field::double(64) == 128);
+    assert!(field::double(128) == 29);
+    assert!(field::times(87, 131) == 49);
+    assert!(field::times(0, 255) == 0);
+    assert!(field::times(255, 1) == 255);
+}
+
+/// The generator of ISO/IEC 18004 for ten bytes.
+#[test]
+#[partial]
+fn the_generator_is_that_of_qr_codes() {
+    assert!(code::generator(10).as_slice() == &[216, 194, 159, 111, 199, 94, 95, 113, 157, 193]);
+    assert!(code::generator(0).as_slice() == &[]);
+}
+
+/// "01234567" and "HELLO WORLD" as QR codes of version 1-M.
+#[test]
+#[partial]
+fn parity_is_that_of_qr_codes() {
+    let digits = [16, 32, 12, 86, 97, 128, 236, 17, 236, 17, 236, 17, 236, 17, 236, 17];
+    assert!(code::parity(&digits, 10).as_slice() == &[165, 36, 212, 193, 237, 54, 199, 135, 44, 85]);
+    let letters = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17];
+    assert!(code::parity(&letters, 10).as_slice() == &[196, 35, 39, 119, 235, 215, 231, 226, 93, 23]);
+}
+
+#[test]
+#[partial]
+fn damage_shows() {
+    let mut word = vec![1, 2, 3];
+    word.extend_from_slice(&code::parity(&[1, 2, 3], 4));
+    assert!(code::is_codeword(&word, 4));
+    word[1] = 7;
+    assert!(!code::is_codeword(&word, 4));
+    assert!(code::is_codeword(&word, 0));
+    assert!(code::is_codeword(&[], 4));
+}

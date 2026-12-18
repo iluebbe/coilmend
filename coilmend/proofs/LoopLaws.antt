@@ -1,0 +1,166 @@
+-- What one round of each loop does. The invariants in `Invariants` rest on it.
+
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.coilmend.crate.proofs.CodeLaws use length-grow, length-scale, length-step
+from Rattle.coilmend.specs.Code use add, grow, scale, step
+from Rattle.coilmend.specs.Field use double, times, times_bits
+from native.Bits use bit_xor_assoc, zero-bit_xor
+from native.Bool use eqb, ltb
+from native.List use drop, get_or, length, length-append, set, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- The code has no room for the ninth bit, so it leaves it out on both sides.
+abbrev doubled : ℕ → ℕ
+doubled a = cond (ltb a 128) (a * 2) (bit_xor ((a - 128) * 2) 29)
+
+abbrev all-doubled : ℕ → Bool
+all-doubled zero = true
+all-doubled (suc n) = cond (eqb (doubled n) (double n)) (all-doubled n) false
+
+doubled-below : (n : ℕ) → all-doubled n ≡ true → (a : ℕ) → a < n → doubled a ≡ double a
+doubled-below zero _ a small = absurd omega
+doubled-below (suc n) holds a small = grind (doubled-below n)
+
+pub double-high : (a : ℕ) → 128 ≤ a → a < 256 → bit_xor ((a - 128) * 2) 29 ≡ double a
+double-high a high small = grind (doubled-below 256 refl a small)
+
+pub times-round : (product bits a b : ℕ)
+    → bit_xor
+        (cond (eqb (b % 2) 1) (bit_xor product a) product)
+        (times_bits bits (double a) (b / 2))
+      ≡ bit_xor product (times_bits (suc bits) a b)
+times-round product bits a b = go (eqb (b % 2) 1)
+  where
+    go : (odd : Bool)
+        → bit_xor (cond odd (bit_xor product a) product) (times_bits bits (double a) (b / 2))
+          ≡ bit_xor product (bit_xor (cond odd a 0) (times_bits bits (double a) (b / 2)))
+    go true = bit_xor_assoc product a (times_bits bits (double a) (b / 2))
+    go false = grind only zero-bit_xor
+
+-- A list that is replaced from the front, up to `i`.
+abbrev pub replaced : (i : ℕ) (new old : List ℕ) → List ℕ
+replaced i new old = take i new ++ drop i old
+
+pub replaced-next : (i : ℕ) (new old : List ℕ)
+    → length new ≡ length old
+    → i < length old
+    → set (replaced i new old) i (get_or new i 0) ≡ replaced (suc i) new old
+replaced-next i [] [] same inside = absurd omega
+replaced-next i [] (b ∷ old) same inside = absurd omega
+replaced-next i (a ∷ new) [] same inside = absurd omega
+replaced-next zero (a ∷ new) (b ∷ old) same inside = refl
+replaced-next (suc i) (a ∷ new) (b ∷ old) same inside = grind (replaced-next i new old omega omega)
+
+pub get-replaced : (i j : ℕ) (new old : List ℕ)
+    → length new ≡ length old
+    → i ≤ j
+    → get_or (replaced i new old) j 0 ≡ get_or old j 0
+get-replaced zero j new old same after = refl
+get-replaced (suc i) j [] [] same after = refl
+get-replaced (suc i) j [] (b ∷ old) same after = absurd omega
+get-replaced (suc i) j (a ∷ new) [] same after = absurd omega
+get-replaced (suc i) zero (a ∷ new) (b ∷ old) same after = absurd omega
+get-replaced (suc i) (suc j) (a ∷ new) (b ∷ old) same after = get-replaced i j new old omega omega
+
+get-add : (i : ℕ) (left right : List ℕ)
+    → length left ≡ length right
+    → i < length left
+    → get_or (add left right) i 0 ≡ bit_xor (get_or left i 0) (get_or right i 0)
+get-add i [] right same inside = absurd omega
+get-add i (a ∷ left) [] same inside = absurd omega
+get-add zero (a ∷ left) (b ∷ right) same inside = refl
+get-add (suc i) (a ∷ left) (b ∷ right) same inside = get-add i left right omega omega
+
+get-scale : (i by : ℕ) (list : List ℕ)
+    → i < length list
+    → get_or (scale by list) i 0 ≡ times by (get_or list i 0)
+get-scale i by [] inside = absurd omega
+get-scale zero by (a ∷ list) inside = refl
+get-scale (suc i) by (a ∷ list) inside = get-scale i by list omega
+
+get-append-zero : (i : ℕ) (list : List ℕ) → get_or (list ++ [ 0 ]) i 0 ≡ get_or list i 0
+get-append-zero zero [] = refl
+get-append-zero (suc i) [] = refl
+get-append-zero zero (a ∷ list) = refl
+get-append-zero (suc i) (a ∷ list) = get-append-zero i list
+
+-- What `step` writes at `i`: the next byte, or 0 at the end, plus a multiple of the divisor's.
+pub get-step : (i : ℕ) (divisor : List ℕ) (first : ℕ) (rest : List ℕ) (byte : ℕ)
+    → suc (length rest) ≡ length divisor
+    → i < length divisor
+    → get_or (step divisor (first ∷ rest) byte) i 0
+      ≡ bit_xor (get_or (first ∷ rest) (suc i) 0) (times (bit_xor byte first) (get_or divisor i 0))
+get-step i divisor first rest byte same inside =
+    let factor = bit_xor byte first in
+    let scaled = length-scale factor divisor in
+    let sum =
+      get-add i (rest ++ [ 0 ]) (scale factor divisor) (omega (length-append rest [ 0 ], scaled))
+        (omega (length-append rest [ 0 ])) in
+    grind only (sum, get-append-zero i rest, get-scale i factor divisor inside)
+
+-- What `grow` writes at `i`, where `(1 ∷ list)` at `i` is what `list` had before that.
+pub get-grow : (i root : ℕ) (list : List ℕ)
+    → i < suc (length list)
+    → get_or (grow root list) i 0
+      ≡ bit_xor (get_or (list ++ [ 0 ]) i 0) (times root (get_or (1 ∷ list) i 0))
+get-grow i root list inside =
+    let sum =
+      get-add i (list ++ [ 0 ]) (scale root (1 ∷ list))
+        (omega (length-append list [ 0 ], length-scale root (1 ∷ list)))
+        (omega (length-append list [ 0 ])) in
+    grind only (sum, get-scale i root (1 ∷ list) inside)
+
+pub replaced-all :
+    (new old : List ℕ) → length new ≡ length old → replaced (length old) new old ≡ new
+replaced-all [] [] same = refl
+replaced-all [] (b ∷ old) same = absurd omega
+replaced-all (a ∷ new) [] same = absurd omega
+replaced-all (a ∷ new) (b ∷ old) same = ap (λ rest. a ∷ rest) (replaced-all new old omega)
+
+-- The loop of `step` reads the next byte before it is replaced.
+pub step-round : (i : ℕ) (divisor : List ℕ) (first : ℕ) (rest : List ℕ) (byte : ℕ)
+    → suc (length rest) ≡ length divisor
+    → i < length divisor
+    → set (replaced i (step divisor (first ∷ rest) byte) (first ∷ rest)) i (
+        bit_xor
+          (get_or (replaced i (step divisor (first ∷ rest) byte) (first ∷ rest)) (suc i) 0)
+          (times (bit_xor byte first) (get_or divisor i 0)))
+      ≡ replaced (suc i) (step divisor (first ∷ rest) byte) (first ∷ rest)
+step-round i divisor first rest byte same inside =
+    let old = first ∷ rest in
+    let new = step divisor old byte in
+    let long = length-step divisor old byte same in
+    let below = get-replaced i (suc i) new old (omega only (long, same)) omega in
+    ap
+      (λ next.
+        set (replaced i new old) i (bit_xor next (times (bit_xor byte first) (get_or divisor i 0))))
+      below
+    ∙ ap (set (replaced i new old) i) (sym (get-step i divisor first rest byte same inside))
+    ∙ replaced-next i new old (omega only (long, same)) (omega only (same, inside))
+
+-- The loop of `grow` keeps the byte that it replaces for the next round.
+pub grow-round : (i root : ℕ) (list : List ℕ)
+    → i < suc (length list)
+    → set (replaced i (grow root list) (list ++ [ 0 ])) i (
+        bit_xor
+          (get_or (replaced i (grow root list) (list ++ [ 0 ])) i 0)
+          (times root (get_or (1 ∷ list) i 0)))
+      ≡ replaced (suc i) (grow root list) (list ++ [ 0 ])
+grow-round i root list inside =
+    let old = list ++ [ 0 ] in
+    let new = grow root list in
+    let long = length-grow root list in
+    let longer = length-append list [ 0 ] in
+    let here = get-replaced i i new old (omega only (long, longer)) omega in
+    ap (λ byte. set (replaced i new old) i (bit_xor byte (times root (get_or (1 ∷ list) i 0)))) here
+    ∙ ap (set (replaced i new old) i) (sym (get-grow i root list inside))
+    ∙ replaced-next i new old (omega only (long, longer)) (omega only (longer, inside))
+
+pub grow-above : (i root : ℕ) (list : List ℕ)
+    → get_or (replaced i (grow root list) (list ++ [ 0 ])) i 0 ≡ get_or (1 ∷ list) (suc i) 0
+grow-above i root list =
+    get-replaced i i (grow root list) (list ++ [ 0 ])
+      (omega (length-grow root list, length-append list [ 0 ])) omega
+    ∙ get-append-zero i list

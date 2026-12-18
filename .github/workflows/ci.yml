@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Needs no compiler from Rattle, so this runs before there is one.
+  logic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      can_prove: ${{ steps.prove.outputs.can_prove }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 ci/check_policy.py
+      - name: Test the logic as ordinary Rust, and plant bugs
+        env:
+          CASES: ${{ github.event_name == 'schedule' && 300000 || 20000 }}
+        run: python3 tests/logic.py --bugs --cases "$CASES"
+      # GitHub's machines have 16 GB for public repositories, and 8 GB for private ones.
+      - name: See whether proofs can be checked here
+        id: prove
+        run: |
+          source toolchain/pin.env
+          memory=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
+          if [ -z "$RATTLE_SHA256" ]; then
+            echo "::warning::No proof is checked here, as toolchain/pin.env has no compiler yet."
+          elif [ "$memory" -lt 14000000 ]; then
+            echo "::warning::No proof is checked here, as Rattle needs 16 GB of memory. Run ci/prove_locally.sh."
+          else
+            echo "can_prove=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    needs: logic
+    if: needs.logic.outputs.can_prove == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check for AVX2, which Rattle needs
+        run: grep -q -m1 avx2 /proc/cpuinfo
+      - name: Install the pinned toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/install_toolchain.sh "$HOME/rattle"
+      # The library's proofs take most of a first build. Only main's runs can write what others read.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/bazel-disk
+          key: bazel-${{ hashFiles('toolchain/pin.env') }}-${{ github.sha }}
+          restore-keys: bazel-${{ hashFiles('toolchain/pin.env') }}-
+      - run: echo "common --disk_cache=$HOME/bazel-disk" >> user.bazelrc
+      - name: Prove, test and compare
+        env:
+          CASES: ${{ github.event_name == 'schedule' && 1000000 || 20000 }}
+        run: ci/verify.sh
