@@ -2,7 +2,9 @@
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌<◌
 from Rattle.coilmend.specs.Field use power, times
+from native.Bool use eqb
 from native.List use length, replicate
+from std.Bool use Bool, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ◌≡◌
 
@@ -17,6 +19,10 @@ value = value_from 0
 -- What makes a word valid: as many powers of 2 are roots of it as it has bytes for checking.
 abbrev pub IsCodeword : (count : ℕ) → List ℕ → Type 0
 IsCodeword count word = (i : ℕ) → i < count → value word (power i) ≡ 0
+
+abbrev pub is_codeword : (count : ℕ) → List ℕ → Bool
+is_codeword zero _ = true
+is_codeword (suc count) word = is_codeword count word && eqb (value word (power count)) 0
 
 -- The rest says which bytes those are.
 

@@ -5,7 +5,7 @@
 
 use std::io::{self, Read, Write};
 
-use coilmend::{code, field};
+use coilmend::{code, field, gaps};
 
 fn run(operation: u8, number: u8, data: &[u8]) -> Vec<u8> {
     match operation {
@@ -13,6 +13,12 @@ fn run(operation: u8, number: u8, data: &[u8]) -> Vec<u8> {
         1 => code::generator(number),
         2 => code::parity(data, number),
         3 => vec![code::is_codeword(data, number) as u8],
+        4 => {
+            // Each byte follows one that says whether it is there.
+            let word: Vec<Option<u8>> = data.chunks(2).map(|it| (it[0] != 0).then_some(it[1])).collect();
+            gaps::fill(&word, number).map_or(vec![0], |filled| [vec![1], filled].concat())
+        }
+        5 => data.iter().map(|&it| field::inverse(it)).collect(),
         _ => panic!("unknown operation"),
     }
 }

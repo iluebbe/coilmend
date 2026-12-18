@@ -1,6 +1,6 @@
 //! Examples from outside, and damage that has to show.
 
-use crate::{code, field};
+use crate::{code, field, gaps};
 
 #[test]
 #[partial]
@@ -10,6 +10,8 @@ fn the_field_wraps_around() {
     assert!(field::times(87, 131) == 49);
     assert!(field::times(0, 255) == 0);
     assert!(field::times(255, 1) == 255);
+    assert!(field::times(87, field::inverse(87)) == 1);
+    assert!(field::inverse(0) == 0);
 }
 
 /// The generator of ISO/IEC 18004 for ten bytes.
@@ -40,4 +42,21 @@ fn damage_shows() {
     assert!(!code::is_codeword(&word, 4));
     assert!(code::is_codeword(&word, 0));
     assert!(code::is_codeword(&[], 4));
+}
+
+#[test]
+#[partial]
+fn gaps_are_filled() {
+    let mut word = vec![1, 2, 3];
+    word.extend_from_slice(&code::parity(&[1, 2, 3], 2));
+    let last = word[4];
+    let torn = [Some(1), None, Some(3), None, Some(last)];
+    match gaps::fill(&torn, 2) {
+        Some(filled) => assert!(filled.as_slice() == word.as_slice()),
+        None => panic!(),
+    }
+    // Two gaps need two bytes of parity.
+    assert!(gaps::fill(&torn, 1).is_none());
+    // With one gap less the other byte of parity shows further damage.
+    assert!(gaps::fill(&[Some(1), None, Some(4), Some(word[3]), Some(last)], 2).is_none());
 }

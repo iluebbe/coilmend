@@ -21,7 +21,7 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 -- The value as a sum: each byte times the power of `x` that its place stands for.
 
-abbrev raise : (x n : ℕ) → ℕ
+abbrev pub raise : (x n : ℕ) → ℕ
 raise _ zero = 1
 raise x (suc n) = times (raise x n) x
 
@@ -59,7 +59,7 @@ value-above s (byte ∷ rest) x small small-x are =
     ∙ bit_xor_assoc (times s (times power-of x)) (times byte power-of) (value rest x)
     ∙ ap (bit_xor (times s (times power-of x))) (sym right)
 
-value-first : (byte : ℕ) (rest : List ℕ) (x : ℕ)
+pub value-first : (byte : ℕ) (rest : List ℕ) (x : ℕ)
     → x < 256
     → byte < 256
     → AreBytes rest
@@ -84,7 +84,7 @@ raise-double x (suc n) small =
     ∙ times_comm (times r x) (double p) (times-small r x small-r small) (double-small p small-p)
 
 -- Takes away a multiple of the word from the word at twice `x`, so that the place with that power becomes 0.
-abbrev thin : (by : ℕ) → List ℕ → List ℕ
+abbrev pub thin : (by : ℕ) → List ℕ → List ℕ
 thin _ [] = []
 thin by (byte ∷ rest) = times (bit_xor (power (length rest)) by) byte ∷ thin by rest
 
@@ -92,7 +92,7 @@ length-thin : (by : ℕ) (word : List ℕ) → length (thin by word) ≡ length 
 length-thin by [] = refl
 length-thin by (byte ∷ rest) = omega (length-thin by rest)
 
-thin-bytes : (by : ℕ) (word : List ℕ) → by < 256 → AreBytes word → AreBytes (thin by word)
+pub thin-bytes : (by : ℕ) (word : List ℕ) → by < 256 → AreBytes word → AreBytes (thin by word)
 thin-bytes by [] _ _ = record {}
 thin-bytes by (byte ∷ rest) small are =
     (times-small (bit_xor (power (length rest)) by) byte
@@ -143,6 +143,17 @@ value-thin by (byte ∷ rest) x small small-x are =
     ∙ ap (λ a. bit_xor a (bit_xor (times by part) (times by (value rest x)))) (sym twice)
     ∙ ap (bit_xor (value (byte ∷ rest) (double x))) (sym once)
 
+pub thin-valid : (count by : ℕ) (word : List ℕ)
+    → by < 256
+    → AreBytes word
+    → IsCodeword (suc count) word
+    → IsCodeword count (thin by word)
+thin-valid count by word small are valid i inside =
+    value-thin by word (power i) small (power-small i) are
+    ∙ ap (λ a. bit_xor a (times by (value word (power i)))) (valid (suc i) omega)
+    ∙ ap (λ a. bit_xor 0 (times by a)) (valid i omega)
+    ∙ ap (bit_xor 0) (times-zero by)
+
 -- How many bytes are not 0.
 abbrev weight : List ℕ → ℕ
 weight [] = 0
@@ -164,7 +175,7 @@ abbrev AreZero : List ℕ → Type 0
 AreZero [] = Unit {0}
 AreZero (byte ∷ rest) = (byte ≡ 0) × AreZero rest
 
-same-of-zero-sum : (a b : ℕ) → bit_xor a b ≡ 0 → a ≡ b
+pub same-of-zero-sum : (a b : ℕ) → bit_xor a b ≡ 0 → a ≡ b
 same-of-zero-sum a b none =
     sym (bit_xor-zero a) ∙ ap (bit_xor a) (sym none) ∙ bit_xor_cancel_left a b
 
@@ -199,7 +210,7 @@ value-of-zero (byte ∷ rest) x small none =
     ∙ value-zero-first rest x small
     ∙ value-of-zero rest x small none.1
 
-raise-one : (n : ℕ) → raise 1 n ≡ 1
+pub raise-one : (n : ℕ) → raise 1 n ≡ 1
 raise-one zero = refl
 raise-one (suc n) = ap (λ a. times a 1) (raise-one n)
 
@@ -224,10 +235,7 @@ light (suc count) (suc byte ∷ rest) are short few valid =
       sym (value-zero-first left (power i) (power-small i))
       ∙ ap (λ first. value (first ∷ left) (power i))
           (sym (ap (λ sum. times sum (suc byte)) (bit_xor_self by) ∙ zero-times (suc byte) are.0))
-      ∙ value-thin by word (power i) small-by (power-small i) are
-      ∙ ap (λ a. bit_xor a (times by (value word (power i)))) (valid (suc i) omega)
-      ∙ ap (λ a. bit_xor 0 (times by a)) (valid i omega)
-      ∙ ap (bit_xor 0) (times-zero by) in
+      ∙ thin-valid count by word small-by are valid i small in
     let none = zero-of-thin (length rest) rest (omega only short) omega are.1 (
       light count left (thin-bytes by rest small-by are.1) (omega only (length-thin by rest, short))
         (omega only (weight-thin by rest, few)) valid-left) in

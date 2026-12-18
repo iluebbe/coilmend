@@ -5,6 +5,7 @@
 
 pub mod code;
 pub mod field;
+pub mod gaps;
 
 #[cfg(test)]
 mod tests;

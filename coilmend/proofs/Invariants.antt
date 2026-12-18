@@ -4,9 +4,10 @@ from Prim.Native.Nat use bit_xor, ℕ, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.coilmend.crate.proofs.LoopLaws use replaced
 from Rattle.coilmend.specs.Code use
     generator, grow, remainder, remainder_from, step, value, value_from
-from Rattle.coilmend.specs.Field use power, times, times_bits
+from Rattle.coilmend.specs.Field use power, squares, times, times_bits
+from Rattle.coilmend.specs.Gaps use filled, gaps_of, total, weight
 use Rattle.coilmend.crate.given {𝓁} as given
-from native.List use get_or, length
+from native.List use drop, get_or, length, replicate
 from std.List use [], ◌++◌, ◌∷◌
 from std.Path use ◌≡◌
 
@@ -17,6 +18,13 @@ field-times = record {
       (now.for-counter ≤ 8)
       × (bit_xor now.product (times_bits (8 - now.for-counter) now.part now.left)
           ≡ times now.a now.b);
+}
+
+abbrev pub field-inverse : given.field-inverse-given
+field-inverse = record {
+  squares = λ now.
+      (now.for-counter ≤ 7)
+      × (times now.product (squares (7 - now.for-counter) now.square) ≡ squares 7 now.a);
 }
 
 abbrev pub code-is_codeword : given.code-is_codeword-given
@@ -62,4 +70,41 @@ code-step = record {
       (now.i ≤ length now.state.old)
       × (now.state.old ≡ replaced now.i (step now.generator.now state now.byte) state);
   loop-i-measure = λ now. length now.state - now.i;
+}
+
+-- These go through a word from its end, so what is done is about the rest of the word from `i` on.
+abbrev pub gaps-gaps_of : given.gaps-gaps_of-given
+gaps-gaps_of = record {
+  loop-i = λ now.
+      (now.i ≤ length now.word.now)
+      × (now.place ≡ power (length now.word.now - now.i))
+      × (now.gaps ≡ gaps_of (drop now.i now.word.now));
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub gaps-missing : given.gaps-missing-given
+gaps-missing = record {
+  loop-i = λ now.
+      (now.i ≤ length now.word.now)
+      × (now.at ≡ power (length now.word.now - now.i))
+      × (now.total ≡ total now.gaps.now now.place (drop now.i now.word.now));
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub gaps-fill : given.gaps-fill-given
+gaps-fill = record {
+  loop-i = λ now.
+      let word = now.word.now in
+      (now.i ≤ length word)
+      × (now.place ≡ power (length word - now.i))
+      × (now.gaps ≡ gaps_of word)
+      × (now.filled ≡ replicate now.i 0 ++ filled word (gaps_of word) (drop now.i word));
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub gaps-weight : given.gaps-weight-given
+gaps-weight = record {
+  loop-place = λ now.
+      times now.weight (weight now.place-iterator now.skipped now.at)
+      ≡ weight now.gaps.now now.skipped now.at;
 }

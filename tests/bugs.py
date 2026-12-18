@@ -11,4 +11,10 @@ BUGS = [
     ("code.rt", "byte ^ state[0]", "state[0]"),
     ("code.rt", "i + 1 < state.len()", "i + 2 < state.len()"),
     ("code.rt", "vec![0; generator.len()]", "vec![1; generator.len()]"),
+    ("field.rt", "0..7", "0..6"),
+    ("gaps.rt", "place != skipped", "true"),
+    ("gaps.rt", "at ^ place", "place"),
+    ("gaps.rt", "word.len() > 255", "word.len() > 256"),
+    ("gaps.rt", "gaps.len() > count as usize", "gaps.len() > count as usize + 1"),
+    ("gaps.rt", "if !code::is_codeword(&filled, count)", "if filled.len() > 255"),
 ]

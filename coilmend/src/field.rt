@@ -24,3 +24,16 @@ pub fn times(a: u8, b: u8) -> u8
     }
     product
 }
+
+/// What gives 1 when it is multiplied by `a`. For 0 this is 0.
+pub fn inverse(a: u8) -> u8
+    ensures { result ≡ twin.inverse a }
+{
+    let mut product = 1;
+    let mut square = a;
+    'squares: for _ in 0..7 {
+        square = times(square, square);
+        product = times(product, square);
+    }
+    product
+}

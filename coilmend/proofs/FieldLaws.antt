@@ -1,11 +1,12 @@
 -- The laws of the field, as far as codes need them. Those about all bytes are found by trying every one.
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌/◌, ◌<◌
-from Rattle.coilmend.specs.Field use double, power, times, times_bits
+from Rattle.coilmend.specs.Field use double, inverse, power, times, times_bits
 from native.Bits use
     bit_xor-lt-two-pow, bit_xor-zero, bit_xor_assoc, bit_xor_comm, bit_xor_left_comm
 from native.Bool use eqb, ltb
 from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Logic use ◌≢◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 -- Whether a test holds for every number below `n`.
@@ -177,3 +178,36 @@ logarithm-power i small =
 pub power-injective : (i j : ℕ) → i < 255 → j < 255 → power i ≡ power j → i ≡ j
 power-injective i j small-i small-j same =
     sym (logarithm-power i small-i) ∙ ap (seek 255 0 1) same ∙ logarithm-power j small-j
+
+pub one-times : (a : ℕ) → a < 256 → times 1 a ≡ a
+one-times a small = times_comm 1 a omega small ∙ times-one a small
+
+times-inverse-all : all 256 (λ a. eqb (times a (inverse a)) (cond (eqb a 0) 0 1)) ≡ true
+times-inverse-all = refl
+
+pub times-inverse : (a : ℕ) → a < 256 → a ≢ 0 → times a (inverse a) ≡ 1
+times-inverse a small some =
+    let here =
+      all-holds 256 (λ a. eqb (times a (inverse a)) (cond (eqb a 0) 0 1)) times-inverse-all a
+        small in
+    grind only (here, some)
+
+inverse-small-all : all 256 (λ a. ltb (inverse a) 256) ≡ true
+inverse-small-all = refl
+
+pub inverse-small : (a : ℕ) → a < 256 → inverse a < 256
+inverse-small a small =
+    grind only (all-holds 256 (λ a. ltb (inverse a) 256) inverse-small-all a small)
+
+-- Multiplying and then dividing by the same changes nothing.
+pub times-cancel : (a b : ℕ) → a < 256 → b < 256 → a ≢ 0 → times (times a b) (inverse a) ≡ b
+times-cancel a b small-a small-b some =
+    ap (λ product. times product (inverse a)) (times_comm a b small-a small-b)
+    ∙ times_assoc b a (inverse a) small-b small-a
+    ∙ ap (times b) (times-inverse a small-a some)
+    ∙ times-one b small-b
+
+pub times-not-zero : (a b : ℕ) → a < 256 → b < 256 → a ≢ 0 → b ≢ 0 → times a b ≢ 0
+times-not-zero a zero small-a small-b some-a some-b none = some-b refl
+times-not-zero a (suc b) small-a small-b some-a some-b none =
+    some-a (zero-of-times a b small-a omega none small-b)

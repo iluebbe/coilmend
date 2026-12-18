@@ -11,8 +11,8 @@ import struct
 import subprocess
 import sys
 
-TIMES, GENERATOR, PARITY, IS_CODEWORD = range(4)
-NAMES = ["times", "generator", "parity", "is_codeword"]
+TIMES, GENERATOR, PARITY, IS_CODEWORD, FILL, INVERSE = range(6)
+NAMES = ["times", "generator", "parity", "is_codeword", "fill", "inverse"]
 
 POWERS = [1]
 while len(POWERS) < 255:
@@ -38,6 +38,7 @@ def generators():
 
 
 GENERATORS = list(generators())
+INVERSES = bytes([0] + [POWERS[-LOGARITHMS[a] % 255] for a in range(1, 256)])
 
 
 def parity(data, count):
@@ -48,6 +49,32 @@ def parity(data, count):
     return left.to_bytes(count, "big")
 
 
+def filled(word, count):
+    """Solves the equations that each root gives for the gaps, or gives None."""
+    gaps = [len(word) - 1 - i for i, byte in enumerate(word) if byte is None]
+    if len(word) > 255 or len(gaps) > count:
+        return None
+    rows = []
+    for root in range(count):
+        total = 0
+        for after, byte in enumerate(reversed(word)):
+            total ^= TABLE[POWERS[root * after % 255]][byte or 0]
+        rows.append([POWERS[root * gap % 255] for gap in gaps] + [total])
+    for column in range(len(gaps)):
+        pivot = next(i for i in range(column, count) if rows[i][column])
+        rows[column], rows[pivot] = rows[pivot], rows[column]
+        inverse = INVERSES[rows[column][column]]
+        rows[column] = [TABLE[inverse][it] for it in rows[column]]
+        for i in range(count):
+            if i != column and rows[i][column]:
+                factor = TABLE[rows[i][column]]
+                rows[i] = [a ^ factor[b] for a, b in zip(rows[i], rows[column])]
+    if any(row[-1] for row in rows[len(gaps) :]):
+        return None
+    found = iter([row[-1] for row in rows])
+    return bytes(next(found) if byte is None else byte for byte in word)
+
+
 def expected(operation, number, data):
     if operation == TIMES:
         return data.translate(TABLE[number])
@@ -55,6 +82,11 @@ def expected(operation, number, data):
         return GENERATORS[number][1:]
     if operation == PARITY:
         return parity(data, number)
+    if operation == INVERSE:
+        return data.translate(INVERSES)
+    if operation == FILL:
+        answer = filled([byte if is_there else None for is_there, byte in zip(data[::2], data[1::2])], number)
+        return b"\0" if answer is None else b"\1" + answer
     # A word shorter than its parity is valid only if it is 0, as every other polynomial has fewer roots.
     if len(data) < number:
         return bytes([not any(data)])
@@ -64,6 +96,7 @@ def expected(operation, number, data):
 
 def fixed_cases():
     """Every product and generator, and every parity of one byte."""
+    yield INVERSE, 0, EVERY_BYTE
     for number in range(256):
         yield TIMES, number, EVERY_BYTE
         yield GENERATOR, number, b""
@@ -87,6 +120,21 @@ def random_cases(source, count):
             raise SystemExit(f"damage doesn't show: {word!r} with {number} bytes of parity became {hurt!r}")
         yield IS_CODEWORD, number, hurt
         yield IS_CODEWORD, source.randrange(number + 2) % 256, word
+        if source.randrange(4) == 0:
+            yield torn(source)
+
+
+def torn(source):
+    """A codeword with gaps, sometimes one more than can be filled, and sometimes with other damage."""
+    number = source.choice([source.randrange(5), source.randrange(31)])
+    size = source.choice([source.randrange(12), source.randrange(60), 255 - number, 256 - number])
+    data = source.randbytes(size)
+    word = bytearray(data + parity(data, number))
+    gaps = source.sample(range(len(word)), min(len(word), source.choice([number, number + 1, source.randint(0, number)])))
+    if source.randrange(4) == 0 and word:
+        word[source.randrange(len(word))] ^= source.randrange(1, 256)
+    pairs = [(0, source.randrange(256)) if i in set(gaps) else (1, byte) for i, byte in enumerate(word)]
+    return FILL, number, bytes(it for pair in pairs for it in pair)
 
 
 def damaged(source, word, number):

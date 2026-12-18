@@ -199,7 +199,7 @@ value-grow root list x small-root small-x are =
       times-add-left x root (value_from 1 list x) small-x small-root,
       times_comm (value_from 1 list x) x small small-x)
 
-last-or-before : {Goal : Type 0} (i n : ℕ) → i < suc n → (i ≡ n → Goal) → (i < n → Goal) → Goal
+pub last-or-before : {Goal : Type 0} (i n : ℕ) → i < suc n → (i ≡ n → Goal) → (i < n → Goal) → Goal
 last-or-before zero zero _ last _ = last refl
 last-or-before zero (suc n) _ _ before = before omega
 last-or-before (suc i) zero small _ _ = absurd omega
