@@ -5,8 +5,8 @@ from Rattle.coilmend.specs.Field use double, power, times, times_bits
 from native.Bits use
     bit_xor-lt-two-pow, bit_xor-zero, bit_xor_assoc, bit_xor_comm, bit_xor_left_comm
 from native.Bool use eqb, ltb
-from std.Bool use Bool, cond, false, true, ◌&&◌
-from std.Path use refl, ◌∙◌, ◌≡◌
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 -- Whether a test holds for every number below `n`.
 abbrev all : (n : ℕ) → (ℕ → Bool) → Bool
@@ -147,3 +147,33 @@ bits-times (suc bits) a b c small-a small-b =
 
 pub times_assoc : (a b c : ℕ) → a < 256 → b < 256 → times (times a b) c ≡ times a (times b c)
 times_assoc = bits-times 8
+
+times-nonzero-all :
+    all 256 (λ a. all 256 λ b. cond (eqb (times a b) 0) (eqb a 0 || eqb b 0) true) ≡ true
+times-nonzero-all = refl
+
+-- No two elements but 0 have the product 0.
+pub zero-of-times : (a b : ℕ) → a < 256 → b < 256 → times a (suc b) ≡ 0 → suc b < 256 → a ≡ 0
+zero-of-times a b small-a small-b none small =
+    let row : all 256 (λ b. cond (eqb (times a b) 0) (eqb a 0 || eqb b 0) true) ≡ true =
+      all-holds 256 (λ a. all 256 λ b. cond (eqb (times a b) 0) (eqb a 0 || eqb b 0) true)
+        times-nonzero-all a small-a in
+    let here =
+      all-holds 256 (λ b. cond (eqb (times a b) 0) (eqb a 0 || eqb b 0) true) row (suc b) small in
+    grind only (none, here)
+
+-- Which power of 2 that is, found by trying one after the other.
+abbrev seek : (fuel n now x : ℕ) → ℕ
+seek zero n _ _ = n
+seek (suc fuel) n now x = cond (eqb now x) n (seek fuel (suc n) (double now) x)
+
+logarithm-all : all 255 (λ i. eqb (seek 255 0 1 (power i)) i) ≡ true
+logarithm-all = refl
+
+logarithm-power : (i : ℕ) → i < 255 → seek 255 0 1 (power i) ≡ i
+logarithm-power i small =
+    grind only (all-holds 255 (λ i. eqb (seek 255 0 1 (power i)) i) logarithm-all i small)
+
+pub power-injective : (i j : ℕ) → i < 255 → j < 255 → power i ≡ power j → i ≡ j
+power-injective i j small-i small-j same =
+    sym (logarithm-power i small-i) ∙ ap (seek 255 0 1) same ∙ logarithm-power j small-j

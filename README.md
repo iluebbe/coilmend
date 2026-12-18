@@ -16,14 +16,14 @@ It adds bytes to a message, so that damage to it shows and can be mended. This v
 
 A word is a polynomial whose coefficients are its bytes, the highest first. It is a [codeword](coilmend/specs/Code.antt) with `count` bytes of parity if 1, 2, 4 and so on, up to 2 to the power of `count - 1`, are its roots. The field is that of QR codes: bytes are polynomials modulo x^8 + x^4 + x^3 + x^2 + 1.
 
-A codeword may have up to 255 bytes, parity included. Then changing up to `count` of them always shows. That is well known, and tested here, but not proved yet. In a longer word some damage to two bytes doesn't show.
+A codeword may have up to 255 bytes, parity included. Then changing up to `count` of them always shows ([`damage-shows`](coilmend/proofs/DistanceLaws.antt)). In a longer word some damage to two bytes doesn't show.
 
 ## To do
 
 - [x] Prove that the specifications fit together: the message with its `parity` is a codeword ([`parity-valid`](coilmend/proofs/CodeLaws.antt)), by the [laws of the field](coilmend/proofs/FieldLaws.antt)
+- [x] Prove that codewords of up to 255 bytes differ in more than `count` places ([`distance`](coilmend/proofs/DistanceLaws.antt)), and so that no other bytes would do as the parity ([`parity-only`](coilmend/proofs/DistanceLaws.antt))
 - [ ] Build it with Rattle
 - [ ] Prove the contracts. [`LoopLaws`](coilmend/proofs/LoopLaws.antt) already has what each round of the loops does.
-- [ ] Prove that codewords of up to 255 bytes differ in more than `count` places
 - [ ] Mend damage
 - [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then no proof is checked.
 

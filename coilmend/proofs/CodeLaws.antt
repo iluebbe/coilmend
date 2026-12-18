@@ -57,6 +57,22 @@ step-bytes divisor (first ∷ rest) byte are are-state small =
       (append-bytes rest [ 0 ] are-state.1 (omega, record {}))
       (scale-bytes (bit_xor byte first) divisor (sum-small byte first small are-state.0) are)
 
+remainder_from-bytes : (divisor state message : List ℕ)
+    → AreBytes divisor
+    → AreBytes state
+    → AreBytes message
+    → AreBytes (remainder_from divisor state message)
+remainder_from-bytes divisor state [] _ are-state _ = are-state
+remainder_from-bytes divisor state (byte ∷ rest) are are-state are-message =
+    remainder_from-bytes divisor (step divisor state byte) rest are
+      (step-bytes divisor state byte are are-state are-message.0) are-message.1
+
+pub parity-bytes :
+    (count : ℕ) (message : List ℕ) → AreBytes message → AreBytes (parity count message)
+parity-bytes count message =
+    remainder_from-bytes (generator count) (replicate (length (generator count)) 0) message
+      (generator-bytes count) (zeros-bytes (length (generator count)))
+
 -- And the lengths are right.
 
 pub length-add :
