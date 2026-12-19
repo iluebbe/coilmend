@@ -288,7 +288,8 @@ gap_byte-small after (none ∷ torn) (byte ∷ word) are =
     grind (gap_byte-small after torn word, are.0, are.1)
 gap_byte-small after (some _ ∷ torn) (byte ∷ word) are = gap_byte-small after torn word are.1
 
-fits-length : (torn : List (Option ℕ)) (word : List ℕ) → Fits torn word → length torn ≡ length word
+pub fits-length :
+    (torn : List (Option ℕ)) (word : List ℕ) → Fits torn word → length torn ≡ length word
 fits-length [] [] _ = refl
 fits-length [] (_ ∷ _) fits = absurd fits
 fits-length (_ ∷ _) [] fits = absurd fits

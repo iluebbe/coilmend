@@ -17,4 +17,13 @@ BUGS = [
     ("gaps.rt", "word.len() > 255", "word.len() > 256"),
     ("gaps.rt", "gaps.len() > count as usize", "gaps.len() > count as usize + 1"),
     ("gaps.rt", "if !code::is_codeword(&filled, count)", "if filled.len() > 255"),
+    ("mend.rt", "word.len() > 255", "word.len() > 254"),
+    ("mend.rt", "units(count / 2 + 1)", "units(count / 2)"),
+    ("mend.rt", "0..count / 2 {", "1..count / 2 {"),
+    ("mend.rt", "combine(product, other, dot(row, other), vector)", "combine(product, other, product, vector)"),
+    ("mend.rt", "if product != 0", "if product > 1"),
+    ("mend.rt", "unit.push(1);", "unit.push(0);"),
+    ("mend.rt", "            left = rest;\n        }\n        sum", "        }\n        sum"),
+    ("mend.rt", "if evaluate(polynomial, place) != 0", "if evaluate(polynomial, place) > 1"),
+    ("mend.rt", "polynomial[i] ^ field::times(value, x)", "polynomial[i] ^ field::double(value)"),
 ]

@@ -1,6 +1,6 @@
 //! Examples from outside, and damage that has to show.
 
-use crate::{code, field, gaps};
+use crate::{code, field, gaps, mend};
 
 #[test]
 #[partial]
@@ -59,4 +59,25 @@ fn gaps_are_filled() {
     assert!(gaps::fill(&torn, 1).is_none());
     // With one gap less the other byte of parity shows further damage.
     assert!(gaps::fill(&[Some(1), None, Some(4), Some(word[3]), Some(last)], 2).is_none());
+}
+
+#[test]
+#[partial]
+fn damage_is_mended() {
+    let mut word = vec![1, 2, 3];
+    word.extend_from_slice(&code::parity(&[1, 2, 3], 4));
+    let mut hurt = word.to_vec();
+    hurt[0] = 200;
+    hurt[5] ^= 1;
+    for damaged in [&word, &hurt] {
+        match mend::mend(damaged, 4) {
+            Some(mended) => assert!(mended.as_slice() == word.as_slice()),
+            None => panic!(),
+        }
+    }
+    // Two wrong bytes need four bytes of parity, and with three this is too far from any codeword.
+    assert!(mend::mend(&hurt, 3).is_none());
+    assert!(mend::mend(&[], 4).is_some());
+    assert!(mend::mend(&vec![0; 255], 2).is_some());
+    assert!(mend::mend(&vec![0; 256], 2).is_none());
 }

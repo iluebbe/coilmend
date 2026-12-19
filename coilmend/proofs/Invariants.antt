@@ -1,15 +1,17 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use bit_xor, ℕ, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use bit_xor, ℕ, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
 from Rattle.coilmend.crate.proofs.LoopLaws use replaced
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use
     generator, grow, remainder, remainder_from, step, value, value_from
 from Rattle.coilmend.specs.Field use power, squares, times, times_bits
 from Rattle.coilmend.specs.Gaps use filled, gaps_of, total, weight
+from Rattle.coilmend.specs.Mend use combine, cut, cuts, dot, evaluate, torn, units, values
 use Rattle.coilmend.crate.given {𝓁} as given
 from native.List use drop, get_or, length, replicate
-from std.List use [], ◌++◌, ◌∷◌
+from std.List use [], map, ◌++◌, ◌∷◌
+from std.Option use none
 from std.Path use ◌≡◌
 
 -- What was added up, and then the product of what is left, is the product of it all.
@@ -110,4 +112,71 @@ gaps-weight = record {
       AreBytes now.place-iterator
       × (times now.weight (weight now.place-iterator now.skipped now.at)
           ≡ weight now.gaps.now now.skipped now.at);
+}
+
+abbrev pub mend-locator : given.mend-locator-given
+mend-locator = record {
+  rows = λ now.
+      let half = now.count / 2 in
+      (now.rows-counter ≤ half)
+      × (cuts (half - now.rows-counter) now.row.now now.vectors
+          ≡ cuts half (values now.count 0 now.word.now) (units (half + 1) 0));
+}
+
+abbrev pub mend-values : given.mend-values-given
+mend-values = record {
+  roots = λ now.
+      (now.roots-counter ≤ now.count)
+      × (now.root ≡ power now.roots-counter)
+      × (now.values ++ values (now.count - now.roots-counter) now.roots-counter now.word.now
+          ≡ values now.count 0 now.word.now);
+}
+
+abbrev pub mend-units : given.mend-units-given
+mend-units = record {
+  loop-zeros = λ now.
+      (now.zeros ≤ now.count)
+      × (now.units ++ units (now.count - now.zeros) now.zeros ≡ units now.count 0);
+}
+
+abbrev pub mend-cut : given.mend-cut-given
+mend-cut = record {
+  start = λ now. now.kept ++ cut now.row.now now.left.now ≡ cut now.row.now now.vectors.now;
+  start-measure = λ now. length now.left;
+  loop-other = λ now.
+      now.kept
+        ++ map (λ other. combine now.product other (dot now.row.now other) now.vector.now)
+            now.other-iterator
+      ≡ cut now.row.now now.vectors.now;
+}
+
+abbrev pub mend-dot : given.mend-dot-given
+mend-dot = record {
+  pairs =
+      λ now. bit_xor now.total (dot now.left.now now.right.now) ≡ dot now.row.now now.vector.now;
+  pairs-measure = λ now. length now.left;
+}
+
+abbrev pub mend-combine : given.mend-combine-given
+mend-combine = record {
+  loop-byte = λ now.
+      now.sum ++ combine now.a now.byte-iterator now.b now.left.now
+      ≡ combine now.a now.vector.now now.b now.shorter.now;
+}
+
+abbrev pub mend-tear : given.mend-tear-given
+mend-tear = record {
+  loop-i = λ now.
+      (now.i ≤ length now.word.now)
+      × (now.place ≡ power (length now.word.now - now.i))
+      × (now.torn ≡ replicate now.i none ++ torn now.polynomial.now (drop now.i now.word.now));
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub mend-evaluate : given.mend-evaluate-given
+mend-evaluate = record {
+  loop-i = λ now.
+      (now.i ≤ length now.polynomial.now)
+      × (now.value ≡ evaluate (drop now.i now.polynomial.now) now.x);
+  loop-i-measure = λ now. now.i;
 }

@@ -2,7 +2,7 @@
 
 from RattleGenerated.Prelude use ThisTarget
 mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use bit_xor, suc, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use bit_xor, suc, ◌%◌, ◌+◌, ◌-◌, ◌≤◌
 from Rattle.coilmend.crate.needs use
     code-grow-loop-i-preserved-goal, code-grow-returns-goal, code-parity-returns-clause-size-goal,
     code-parity-returns-clause-valid-goal, code-remainder-loop-byte-preserved-goal,
@@ -12,12 +12,15 @@ from Rattle.coilmend.crate.needs use
     field-times-bits-preserved-goal, field-times-returns-goal, gaps-fill-loop-i-preserved-goal,
     gaps-fill-returns-goal, gaps-fill-returns-then-not-is_codeword-goal,
     gaps-weight-loop-place-init-goal, gaps-weight-loop-place-preserved-goal,
-    gaps-weight-returns-goal
+    gaps-weight-returns-goal, mend-dot-pairs-init-goal, mend-dot-pairs-preserved-goal,
+    mend-dot-returns-goal, mend-mend-returns-clause-found-goal, mend-mend-returns-clause-near-goal,
+    mend-tear-loop-i-init-goal, mend-tear-loop-i-preserved-goal
 from Rattle.coilmend.crate.proofs.GapsLaws use weight-small
 from Rattle.coilmend.crate.proofs.LoopLaws use
-    byte-at, bytes-of-items, double-high, fill-end, fill-next, get-of-found, get-past, grow-done,
-    grow-next, inverse-done, inverse-next, not-codeword, step-done, step-next, times-done,
-    times-next, weight-next
+    byte-at, bytes-of-items, dot-done, dot-next, double-high, fill-end, fill-next, get-of-found,
+    get-past, grow-done, grow-next, inverse-done, inverse-next, not-codeword, step-done, step-next,
+    times-done, times-next, torn-byte, torn-gap, weight-next
+from Rattle.coilmend.crate.proofs.MendLaws use mend-complete, mend-sound
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use is_codeword, parity, value
 from Rattle.coilmend.specs.Field use double, inverse, power, times
@@ -25,11 +28,13 @@ from Rattle.coilmend.specs.Gaps use fill, gaps_of, if_codeword, missing, weight
 from Rattle.coilmend.specs.Lemmas.Code use
     length-parity, length-step, parity-valid, true-of-codeword
 from Rattle.coilmend.specs.Lemmas.Field use inverse-small, one-times, times-one
+from Rattle.coilmend.specs.Mend use dot, evaluate, mend, torn
+from Rattle.core.specs.Traits.Clone use all_equal
 from native.Bits use zero-bit_xor
 from native.Bool use eqb
-from native.List use get_elem?, get_or, length, set
+from native.List use drop, drop_of_length-le, get_elem?, get_or, length, replicate, set
 from std.Bool use cond, false, true
-from std.List use List, [], ◌++◌, ◌∷◌
+from std.List use [], append-nil, ◌++◌, ◌∷◌
 from std.Logic use inl, inr
 from std.Option use none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
@@ -280,3 +285,97 @@ gaps-weight-returns known =
     sym (times-one weighed known.ranges-loop-place.weight)
     ∙ ap (λ it. times weighed (weight it known.args.skipped known.args.at)) (sym none-left)
     ∙ known.loop-place.invariant.1
+
+pub mend-dot-pairs-init : mend-dot-pairs-init-goal {𝓁}
+mend-dot-pairs-init known = zero-bit_xor (dot known.args.row.now known.args.vector.now)
+
+pub mend-dot-pairs-preserved : mend-dot-pairs-preserved-goal {𝓁}
+mend-dot-pairs-preserved known =
+    let a = known.element-value-field-0.value in
+    let b = known.element-value-field-1.value in
+    let left : known.pairs.left.now ≡ a ∷ known.middle-row.result.now =
+      grind (known.element-value-field-0.starts, known.middle-row.ensures.rest) in
+    let right : known.pairs.right.now ≡ b ∷ known.middle-vector.result.now =
+      grind (known.element-value-field-1.starts, known.middle-vector.ensures.rest) in
+    ap (λ it. bit_xor it (dot known.middle-row.result.now known.middle-vector.result.now))
+      (known.total.is ∙ ap (bit_xor known.pairs.total) known.times.ensures.value)
+    ∙ dot-next known.pairs.total a b (dot known.args.row.now known.args.vector.now)
+        known.pairs.left.now known.pairs.right.now known.middle-row.result.now
+        known.middle-vector.result.now left right known.pairs.invariant
+
+pub mend-dot-returns : mend-dot-returns-goal {𝓁}
+mend-dot-returns known =
+    dot-done known.pairs.total (dot known.args.row.now known.args.vector.now) known.pairs.left.now
+      known.pairs.right.now
+      (elim known.not-then-len-ge1.branch [
+        | inl way ↦ inl way.if-len-ge1.is
+        | inr way ↦ inr way.if-len-ge1-then-len-ge1.is
+      ])
+      known.pairs.invariant
+
+pub mend-tear-loop-i-init : mend-tear-loop-i-init-goal {𝓁}
+mend-tear-loop-i-init known =
+    let word = known.args.word.now in
+    let polynomial = known.args.polynomial.now in
+    let n = known.len-i.result in
+    let all : n ≡ length word = grind only known.len-i.ensures.value in
+    let count : known.vec!len.result ≡ n = grind only (all, known.vec!len.ensures.value) in
+    let nothing : 0 ≡ length word - n = omega only all in
+    let past : drop n word ≡ [] = drop_of_length-le word (omega only all) in
+    (omega only all, ap power nothing,
+      all_equal (λ original clone way. grind) (replicate known.vec!len.result none)
+          known.vec!from_elem-torn.result known.vec!from_elem-torn.ensures.elements
+        ∙ ap (λ n. replicate n none) count
+        ∙ sym (append-nil (replicate n none))
+        ∙ ap (λ rest. replicate n none ++ torn polynomial rest) (sym past))
+
+pub mend-tear-loop-i-preserved : mend-tear-loop-i-preserved-goal {𝓁}
+mend-tear-loop-i-preserved known =
+    let word = known.args.word.now in
+    let polynomial = known.args.polynomial.now in
+    let i = known.loop-i.i in
+    let state = known.loop-i.torn in
+    let value = known.evaluate.ensures.value in
+    let further : length word - known.i.result ≡ suc (length word - i) =
+      omega only (known.i.is, known.loop-i-test.is, known.loop-i.invariant.0) in
+    let after : known.if-evaluate-ne0.torn ≡ replicate known.i.result none
+          ++ torn polynomial (drop known.i.result word) =
+      elim known.if-evaluate-ne0.branch [
+        | inl way ↦
+            torn-byte polynomial word i known.i.result known.loop-i.place way.element-word.value
+              state known.if-evaluate-ne0.torn known.i.is known.loop-i-test.is
+              known.loop-i.invariant.0 known.loop-i.invariant.1 known.loop-i.invariant.2
+              (λ is-root. way.if-evaluate-ne0.is (value ∙ is-root)) way.element-word.is
+              (grind only (way.torn-is, way.end-value, way.deref_mut.ensures.before,
+                way.deref_mut.ensures.after))
+        | inr way ↦
+            way.torn-is
+            ∙ torn-gap polynomial word i known.i.result known.loop-i.place state known.i.is
+                known.loop-i-test.is known.loop-i.invariant.0 known.loop-i.invariant.1
+                known.loop-i.invariant.2 (sym value ∙ way.if-evaluate-ne0.is)
+      ] in
+    (omega only (known.i.is, known.loop-i.invariant.0),
+      known.double-place.ensures.value
+        ∙ ap double known.loop-i.invariant.1
+        ∙ sym (ap power further),
+      after)
+
+pub mend-mend-returns-clause-near : mend-mend-returns-clause-near-goal {𝓁}
+mend-mend-returns-clause-near known mended is =
+    let word = known.args.word.now in
+    let count = known.args.count in
+    let same : known.fill.result ≡ mend count word = grind only (known.fill.ensures.value,
+      known.deref-2.ensures.value, known.tear.ensures.value, known.deref.ensures.value,
+      known.locator-polynomial.ensures.value) in
+    let are : AreBytes mended = grind (bytes-of-items mended, known.fill.range-variants, is) in
+    mend-sound count word mended (bytes-of-items word known.ranges.word-items) are
+      (omega only (known.if-len-gt255.is, known.len.ensures.value)) (sym same ∙ is)
+
+pub mend-mend-returns-clause-found : mend-mend-returns-clause-found-goal {𝓁}
+mend-mend-returns-clause-found known near short is =
+    let word = known.args.word.now in
+    let count = known.args.count in
+    let same : known.fill.result ≡ mend count word = grind only (known.fill.ensures.value,
+      known.deref-2.ensures.value, known.tear.ensures.value, known.deref.ensures.value,
+      known.locator-polynomial.ensures.value) in
+    same ∙ mend-complete count word near (bytes-of-items word known.ranges.word-items) short is

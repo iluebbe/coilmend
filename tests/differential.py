@@ -11,8 +11,8 @@ import struct
 import subprocess
 import sys
 
-TIMES, GENERATOR, PARITY, IS_CODEWORD, FILL, INVERSE = range(6)
-NAMES = ["times", "generator", "parity", "is_codeword", "fill", "inverse"]
+TIMES, GENERATOR, PARITY, IS_CODEWORD, FILL, INVERSE, MEND = range(7)
+NAMES = ["times", "generator", "parity", "is_codeword", "fill", "inverse", "mend"]
 
 POWERS = [1]
 while len(POWERS) < 255:
@@ -75,6 +75,55 @@ def filled(word, count):
     return bytes(next(found) if byte is None else byte for byte in word)
 
 
+def value(polynomial, x):
+    """Its value, where the lowest coefficient comes first."""
+    total = 0
+    for coefficient in reversed(polynomial):
+        total = TABLE[x][total] ^ coefficient
+    return total
+
+
+def mended(word, count):
+    """Finds the damage as decoders usually do, with the algorithms of Berlekamp, Massey, Chien and Forney."""
+    if len(word) > 255:
+        return None
+    values = [value(word[::-1], POWERS[i % 255]) for i in range(count)]
+    locator, before, size, since, last = [1], [1], 0, 1, 1
+    for i in range(count):
+        wrong = 0
+        for j in range(min(size, len(locator) - 1) + 1):
+            wrong ^= TABLE[locator[j]][values[i - j]]
+        if not wrong:
+            since += 1
+            continue
+        factor = TABLE[TABLE[wrong][INVERSES[last]]]
+        moved = [0] * since + [factor[it] for it in before]
+        width = max(len(locator), len(moved))
+        grown = [a ^ b for a, b in zip(locator + [0] * (width - len(locator)), moved + [0] * (width - len(moved)))]
+        if 2 * size <= i:
+            before, size, since, last = locator, i + 1 - size, 1, wrong
+        else:
+            since += 1
+        locator = grown
+    while not locator[-1]:
+        locator.pop()
+    places = [place for place in range(len(word)) if not value(locator, POWERS[-place % 255])]
+    if size * 2 > count or len(places) != size or len(locator) != size + 1:
+        return None
+    product = [0] * count
+    for i, a in enumerate(values):
+        for j, b in enumerate(locator[: count - i]):
+            product[i + j] ^= TABLE[a][b]
+    slope = [it if i % 2 == 0 else 0 for i, it in enumerate(locator[1:])]
+    answer = bytearray(word)
+    for place in places:
+        x = POWERS[-place % 255]
+        answer[-1 - place] ^= TABLE[TABLE[POWERS[place]][value(product, x)]][INVERSES[value(slope, x)]]
+    if any(value(answer[::-1], POWERS[i % 255]) for i in range(count)):
+        return None
+    return bytes(answer)
+
+
 def expected(operation, number, data):
     if operation == TIMES:
         return data.translate(TABLE[number])
@@ -84,6 +133,9 @@ def expected(operation, number, data):
         return parity(data, number)
     if operation == INVERSE:
         return data.translate(INVERSES)
+    if operation == MEND:
+        answer = mended(data, number)
+        return b"\0" if answer is None else b"\1" + answer
     if operation == FILL:
         answer = filled([byte if is_there else None for is_there, byte in zip(data[::2], data[1::2])], number)
         return b"\0" if answer is None else b"\1" + answer
@@ -122,6 +174,23 @@ def random_cases(source, count):
         yield IS_CODEWORD, source.randrange(number + 2) % 256, word
         if source.randrange(4) == 0:
             yield torn(source)
+            yield hurt_word(source)
+
+
+def hurt_word(source):
+    """A codeword with wrong bytes, sometimes as many as can be mended, and sometimes more or something else."""
+    number = source.choice([source.randrange(8), source.randrange(31), source.randrange(31), source.randrange(80)])
+    size = source.choice([source.randrange(12), source.randrange(60), 255 - number, 256 - number])
+    data = source.randbytes(size)
+    word = bytearray(data + parity(data, number))
+    most = number // 2
+    wrong = source.choice([0, most, most, most + 1, source.randint(0, most), source.randrange(len(word) + 1)])
+    places = source.sample(range(len(word)), min(len(word), wrong))
+    for at in places:
+        word[at] ^= source.randrange(1, 256)
+    if len(word) <= 255 and len(places) <= most and mended(bytes(word), number) != data + parity(data, number):
+        raise SystemExit(f"the other implementation doesn't mend {bytes(word)!r} with {number} bytes of parity")
+    return MEND, number, bytes(word)
 
 
 def torn(source):

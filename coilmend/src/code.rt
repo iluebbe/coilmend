@@ -54,7 +54,7 @@ pub fn remainder(message: &[u8], generator: &[u8]) -> Vec<u8>
 }
 
 /// The word's value as a polynomial, whose highest coefficient comes first.
-fn value(word: &[u8], at: u8) -> u8
+pub(crate) fn value(word: &[u8], at: u8) -> u8
     ensures { result ≡ twin.value word.now at }
 {
     let mut value = 0;

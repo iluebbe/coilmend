@@ -4,6 +4,9 @@ mod DistanceLaws
 mod GapsLaws
 pub mod Goals
 mod LoopLaws
+mod MendLaws
+mod RootLaws
+mod VectorLaws
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from native.List use drop_of_length-le

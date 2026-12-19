@@ -11,6 +11,7 @@ from Rattle.coilmend.specs.Lemmas.Field use
     double-small, power-injective, power-small, sum-small, swap, times-add-left, times-add-right,
     times-double, times-one, times-small, times-zero, times_assoc, times_comm, zero-of-times,
     zero-times
+from Rattle.coilmend.specs.Mend use differences
 from native.Bits use bit_xor-zero, bit_xor_assoc, bit_xor_cancel_left, bit_xor_self, zero-bit_xor
 from native.Bool use eqb
 from native.List use drop, drop_left, length, length-append
@@ -25,7 +26,7 @@ abbrev pub raise : (x n : ℕ) → ℕ
 raise _ zero = 1
 raise x (suc n) = times (raise x n) x
 
-raise-small : (x n : ℕ) → x < 256 → raise x n < 256
+pub raise-small : (x n : ℕ) → x < 256 → raise x n < 256
 raise-small x zero _ = omega
 raise-small x (suc n) small = times-small (raise x n) x (raise-small x n small) small
 
@@ -68,7 +69,7 @@ value-first byte rest x small-x small are =
     value-start byte rest x small-x ∙ value-above byte rest x small small-x are
 
 -- Doubling `x` multiplies each byte by the power of 2 for its place.
-raise-double : (x n : ℕ) → x < 256 → raise (double x) n ≡ times (power n) (raise x n)
+pub raise-double : (x n : ℕ) → x < 256 → raise (double x) n ≡ times (power n) (raise x n)
 raise-double x zero small = refl
 raise-double x (suc n) small =
     let p = power n in
@@ -155,12 +156,12 @@ thin-valid count by word small are valid i inside =
     ∙ ap (bit_xor 0) (times-zero by)
 
 -- How many bytes are not 0.
-abbrev weight : List ℕ → ℕ
+abbrev pub weight : List ℕ → ℕ
 weight [] = 0
 weight (zero ∷ rest) = weight rest
 weight (suc _ ∷ rest) = suc (weight rest)
 
-weight-first : (byte : ℕ) (rest : List ℕ) → weight (byte ∷ rest) ≤ suc (weight rest)
+pub weight-first : (byte : ℕ) (rest : List ℕ) → weight (byte ∷ rest) ≤ suc (weight rest)
 weight-first zero rest = omega
 weight-first (suc byte) rest = omega
 
@@ -171,7 +172,7 @@ weight-thin by (suc byte ∷ rest) =
     omega (weight-first (times (bit_xor (power (length rest)) by) (suc byte)) (thin by rest),
       weight-thin by rest)
 
-abbrev AreZero : List ℕ → Type 0
+abbrev pub AreZero : List ℕ → Type 0
 AreZero [] = Unit {0}
 AreZero (byte ∷ rest) = (byte ≡ 0) × AreZero rest
 
@@ -215,7 +216,7 @@ raise-one zero = refl
 raise-one (suc n) = ap (λ a. times a 1) (raise-one n)
 
 -- A codeword with no more bytes than its parity has is 0. Each step makes its first byte 0, and needs one root.
-light : (count : ℕ) (word : List ℕ)
+pub light : (count : ℕ) (word : List ℕ)
     → AreBytes word
     → length word ≤ 255
     → weight word ≤ count
@@ -249,18 +250,13 @@ light (suc count) (suc byte ∷ rest) are short few valid =
       ∙ valid 0 omega in
     absurd (omega only first)
 
-abbrev pub differences : List ℕ → List ℕ → ℕ
-differences [] _ = 0
-differences (_ ∷ _) [] = 0
-differences (a ∷ left) (b ∷ right) = cond (eqb a b) 0 1 + differences left right
-
 weight-sum : (a b sum : ℕ) (rest : List ℕ)
     → bit_xor a b ≡ sum
     → weight (sum ∷ rest) ≡ cond (eqb a b) 0 1 + weight rest
 weight-sum a b zero rest is = grind only (same-of-zero-sum a b is)
 weight-sum a b (suc sum) rest is = grind only (is, bit_xor_self a)
 
-weight-add : (left right : List ℕ)
+pub weight-add : (left right : List ℕ)
     → length left ≡ length right
     → weight (add left right) ≡ differences left right
 weight-add [] right _ = refl

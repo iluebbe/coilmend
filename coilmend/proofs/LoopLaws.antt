@@ -9,12 +9,14 @@ from Rattle.coilmend.specs.Gaps use fill, filled, gaps_of, if_codeword, missing,
 from Rattle.coilmend.specs.Lemmas.Code use length-grow, length-scale, length-step
 from Rattle.coilmend.specs.Lemmas.Field use
     one-times, sum-small, times-one, times-small, times_assoc
+from Rattle.coilmend.specs.Mend use dot, evaluate, torn
 from native.Bits use bit_xor-zero, bit_xor_assoc, zero-bit_xor
 from native.Bool use eqb, ltb
 from native.List use
     drop, get_elem?, get_or, length, length-append, length-drop, length-set, replicate, set, take
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
@@ -458,3 +460,110 @@ inverse-done count product square whole all small before =
     sym (times-one product small)
     ∙ ap (λ n. times product (squares n square)) (sym none-left)
     ∙ before
+
+-- ---- Finding damage
+
+pub dot-next : (total a b whole : ℕ) (left right row vector : List ℕ)
+    → left ≡ a ∷ row
+    → right ≡ b ∷ vector
+    → bit_xor total (dot left right) ≡ whole
+    → bit_xor (bit_xor total (times a b)) (dot row vector) ≡ whole
+dot-next total a b whole left right row vector left-is right-is before =
+    bit_xor_assoc total (times a b) (dot row vector)
+    ∙ ap (bit_xor total) (sym (ap (λ it. dot it right) left-is ∙ ap (dot (a ∷ row)) right-is))
+    ∙ before
+
+pub dot-done : (total whole : ℕ) (left right : List ℕ)
+    → length left < 1 ⊎ length right < 1
+    → bit_xor total (dot left right) ≡ whole
+    → total ≡ whole
+dot-done total whole [] right _ before = sym (bit_xor-zero total) ∙ before
+dot-done total whole (a ∷ left) [] _ before = sym (bit_xor-zero total) ∙ before
+dot-done total whole (a ∷ left) (b ∷ right) (inl short) _ = absurd omega
+dot-done total whole (a ∷ left) (b ∷ right) (inr short) _ = absurd omega
+
+torn-here : (polynomial word : List ℕ) (j : ℕ)
+    → j < length word
+    → torn polynomial (drop j word)
+      ≡ cond
+          (eqb (evaluate polynomial (power (length word - suc j))) 0)
+          none
+          (some (get_or word j 0))
+        ∷ torn polynomial (drop (suc j) word)
+torn-here polynomial [] j inside = absurd omega
+torn-here polynomial (byte ∷ word) zero _ =
+    let left : length word ≡ suc (length word) - 1 = omega in
+    ap (λ n. cond (eqb (evaluate polynomial (power n)) 0) none (some byte) ∷ torn polynomial word)
+      left
+torn-here polynomial (byte ∷ word) (suc j) inside =
+    let left : length word - suc j ≡ suc (length word) - suc (suc j) = omega in
+    torn-here polynomial word j (omega only inside)
+    ∙ ap
+        (λ n.
+          cond (eqb (evaluate polynomial (power n)) 0) none (some (get_or word j 0))
+          ∷ torn polynomial (drop (suc j) word))
+        left
+
+set-none : (j : ℕ) (element : Option ℕ) (rest : List (Option ℕ))
+    → set (replicate (suc j) none ++ rest) j element ≡ replicate j none ++ (element ∷ rest)
+unfolding replicate
+set-none zero element rest = refl
+set-none (suc j) element rest = ap (λ more. none ∷ more) (set-none j element rest)
+
+keep-none : (j : ℕ) (rest : List (Option ℕ))
+    → replicate (suc j) none ++ rest ≡ replicate j none ++ (none ∷ rest)
+unfolding replicate
+keep-none zero rest = refl
+keep-none (suc j) rest = ap (λ more. none ∷ more) (keep-none j rest)
+
+-- A round either leaves the gap or writes the byte.
+pub torn-gap : (polynomial word : List ℕ) (i next place : ℕ) (state : List (Option ℕ))
+    → next ≡ i - 1
+    → 0 < i
+    → i ≤ length word
+    → place ≡ power (length word - i)
+    → state ≡ replicate i none ++ torn polynomial (drop i word)
+    → evaluate polynomial place ≡ 0
+    → state ≡ replicate next none ++ torn polynomial (drop next word)
+torn-gap polynomial word zero next place state _ some-left _ _ _ _ = absurd omega
+torn-gap polynomial word (suc j) next place state next-is _ inside place-is state-is is-root =
+    let same : next ≡ j = omega only next-is in
+    let rest = torn polynomial (drop (suc j) word) in
+    let gap : torn polynomial (drop j word) ≡ none ∷ rest =
+      torn-here polynomial word j (omega only inside)
+      ∙ ap (λ it. cond (eqb it 0) none (some (get_or word j 0)) ∷ rest)
+          (ap (evaluate polynomial) (sym place-is) ∙ is-root) in
+    state-is
+    ∙ keep-none j rest
+    ∙ ap (λ it. replicate j none ++ it) (sym gap)
+    ∙ ap (λ n. replicate n none ++ torn polynomial (drop n word)) (sym same)
+
+pub torn-byte : (polynomial word : List ℕ) (i next place byte : ℕ) (state after : List (Option ℕ))
+    → next ≡ i - 1
+    → 0 < i
+    → i ≤ length word
+    → place ≡ power (length word - i)
+    → state ≡ replicate i none ++ torn polynomial (drop i word)
+    → evaluate polynomial place ≢ 0
+    → get_elem? word next ≡ some byte
+    → after ≡ set state next (some byte)
+    → after ≡ replicate next none ++ torn polynomial (drop next word)
+torn-byte polynomial word zero next place byte state after _ some-left _ _ _ _ _ _ = absurd omega
+torn-byte polynomial word (suc j) next place byte state after next-is _ inside place-is state-is
+      no-root found after-is =
+    let same : next ≡ j = omega only next-is in
+    let rest = torn polynomial (drop (suc j) word) in
+    let at : eqb (evaluate polynomial (power (length word - suc j))) 0 ≡ false =
+      ap (λ it. eqb (evaluate polynomial it) 0) (sym place-is) ∙ grind only no-root in
+    let byte-is : get_or word j 0 ≡ byte =
+      get-of-found word j byte (ap (get_elem? word) (sym same) ∙ found) in
+    let kept : torn polynomial (drop j word) ≡ some byte ∷ rest =
+      torn-here polynomial word j (omega only inside)
+      ∙ ap (λ it. cond it none (some (get_or word j 0)) ∷ rest) at
+      ∙ ap (λ it. some it ∷ rest) byte-is in
+    after-is
+    ∙ ap (λ it. set it next (some byte)) state-is
+    ∙ ap (λ n. set (replicate (suc j) none ++ rest) n (some byte)) same
+    ∙ set-none j (some byte) rest
+    ∙ ap (λ it. replicate j none ++ it) (sym kept)
+    ∙ ap (λ n. replicate n none ++ torn polynomial (drop n word)) (sym same)
