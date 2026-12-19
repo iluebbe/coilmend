@@ -1,16 +1,16 @@
 -- Two codewords of up to 255 bytes that differ in no more places than they have bytes of parity are the same.
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
-from Rattle.coilmend.crate.proofs.CodeLaws use
-    add-bytes, append-bytes, length-add, length-parity, parity-bytes, parity-valid, value-add,
-    value-small
-from Rattle.coilmend.crate.proofs.FieldLaws use
-    double-small, power-injective, power-small, sum-small, swap, times-add-left, times-add-right,
-    times-double, times-one, times-small, times-zero, times_assoc, times_comm, zero-of-times,
-    zero-times
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use IsCodeword, add, parity, value, value_from
 from Rattle.coilmend.specs.Field use double, power, times
+from Rattle.coilmend.specs.Lemmas.Code use
+    add-bytes, append-bytes, length-add, length-parity, parity-bytes, parity-valid, value-add,
+    value-small
+from Rattle.coilmend.specs.Lemmas.Field use
+    double-small, power-injective, power-small, sum-small, swap, times-add-left, times-add-right,
+    times-double, times-one, times-small, times-zero, times_assoc, times_comm, zero-of-times,
+    zero-times
 from native.Bits use bit_xor-zero, bit_xor_assoc, bit_xor_cancel_left, bit_xor_self, zero-bit_xor
 from native.Bool use eqb
 from native.List use drop, drop_left, length, length-append

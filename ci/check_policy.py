@@ -33,7 +33,8 @@ def problems(path):
 def unlisted(library):
     # Rattle finds Invariants.antt by itself, but any other file only where a module names it.
     listed = set(re.findall(r"^(?:pub )?mod (\w+)$", library.read_text(encoding="utf-8"), re.MULTILINE))
-    for path in sorted(library.parent.glob("*.antt")):
+    folder = library.parent if library.stem == "Lib" else library.with_suffix("")
+    for path in sorted(folder.glob("*.antt")):
         if path.stem not in listed | {"Invariants", "Lib"}:
             yield f"{path.relative_to(ROOT).as_posix()}: {library.name} doesn't list it, so nothing checks it"
 
@@ -46,8 +47,11 @@ def main():
     ]
     if not files:
         sys.exit("found no build files")
-    libraries = [path for folder in ("proofs", "specs") for path in ROOT.glob(f"*/{folder}/Lib.antt")]
-    if not libraries:
+    folders = [path for folder in ("proofs", "specs") for path in ROOT.glob(f"*/{folder}")]
+    libraries = [folder / "Lib.antt" for folder in folders]
+    # A file next to a folder of the same name lists what is in there.
+    libraries += [it.with_suffix(".antt") for folder in folders for it in folder.rglob("*") if it.is_dir()]
+    if not folders:
         sys.exit("found no proofs")
     found = [problem for path in sorted(files) for problem in problems(path)]
     found += [problem for path in sorted(libraries) for problem in unlisted(path)]

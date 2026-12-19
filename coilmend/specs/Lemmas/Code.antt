@@ -1,15 +1,16 @@
 -- What `parity` gives makes a codeword: every root of the generator is one of the message with its parity.
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌<◌
-from Rattle.coilmend.crate.proofs.FieldLaws use
-    power-small, sum-small, swap, times-add-left, times-add-right, times-one, times-small,
-    times-zero, times_assoc, times_comm, zero-times
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use
-    IsCodeword, add, generator, grow, parity, remainder_from, scale, step, value_from
+    IsCodeword, add, generator, grow, is_codeword, parity, remainder_from, scale, step, value_from
 from Rattle.coilmend.specs.Field use power, times
+from Rattle.coilmend.specs.Lemmas.Field use
+    power-small, sum-small, swap, times-add-left, times-add-right, times-one, times-small,
+    times-zero, times_assoc, times_comm, zero-times
 from native.Bits use bit_xor-zero, bit_xor_self
 from native.List use length, length-append, length-replicate, replicate
+from std.Bool use true
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
@@ -286,3 +287,9 @@ parity-valid count message are i small =
       (generator-bytes count) (zeros-bytes (length (generator count))) are omega (power-small i)
       (length-replicate (length (generator count)) 0) (root-of-generator count i small)
       (value-zeros (length (generator count)) (power i) (power-small i))
+
+pub true-of-codeword :
+    (count : ℕ) (word : List ℕ) → IsCodeword count word → is_codeword count word ≡ true
+true-of-codeword zero word _ = refl
+true-of-codeword (suc count) word valid =
+    grind only (valid count omega, true-of-codeword count word λ i small. valid i omega)

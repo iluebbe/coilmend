@@ -21,7 +21,7 @@ A codeword may have up to 255 bytes, parity included. Then changing up to `count
 
 ## To do
 
-- [x] Prove that the specifications fit together: the message with its `parity` is a codeword ([`parity-valid`](coilmend/proofs/CodeLaws.antt)), by the [laws of the field](coilmend/proofs/FieldLaws.antt)
+- [x] Prove that the specifications fit together: the message with its `parity` is a codeword ([`parity-valid`](coilmend/specs/Lemmas/Code.antt)), by the [laws of the field](coilmend/specs/Lemmas/Field.antt)
 - [x] Prove that codewords of up to 255 bytes differ in more than `count` places ([`distance`](coilmend/proofs/DistanceLaws.antt)), and so that no other bytes would do as the parity ([`parity-only`](coilmend/proofs/DistanceLaws.antt))
 - [x] Prove that `fill` gives a codeword that fits ([`fill-sound`](coilmend/proofs/GapsLaws.antt)), and finds it whenever there is one ([`fill-complete`](coilmend/proofs/GapsLaws.antt)), in up to 255 bytes
 - [x] Prove the contracts of all functions ([`Goals`](coilmend/proofs/Goals.antt))

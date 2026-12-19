@@ -1,14 +1,14 @@
 -- What one round of each loop does. The invariants in `Invariants` rest on it.
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
-from Rattle.coilmend.crate.proofs.CodeLaws use length-grow, length-scale, length-step
-from Rattle.coilmend.crate.proofs.FieldLaws use
-    one-times, sum-small, times-one, times-small, times_assoc
 from Rattle.coilmend.crate.proofs.GapsLaws use codeword-of-true, weight-small
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use IsCodeword, add, grow, is_codeword, scale, step
 from Rattle.coilmend.specs.Field use double, power, squares, times, times_bits
 from Rattle.coilmend.specs.Gaps use fill, filled, gaps_of, if_codeword, missing, weight
+from Rattle.coilmend.specs.Lemmas.Code use length-grow, length-scale, length-step
+from Rattle.coilmend.specs.Lemmas.Field use
+    one-times, sum-small, times-one, times-small, times_assoc
 from native.Bits use bit_xor-zero, bit_xor_assoc, zero-bit_xor
 from native.Bool use eqb, ltb
 from native.List use

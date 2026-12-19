@@ -1,16 +1,16 @@
 -- `fill` gives the codeword that fits, if there is one, and nothing else.
 
 from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
-from Rattle.coilmend.crate.proofs.CodeLaws use append-bytes, last-or-before
 from Rattle.coilmend.crate.proofs.DistanceLaws use
     raise-one, same-of-zero-sum, thin, thin-valid, value-first
-from Rattle.coilmend.crate.proofs.FieldLaws use
-    one-times, power-injective, power-small, sum-small, times-cancel, times-not-zero, times-one,
-    times-small, times-zero, times_assoc, times_comm, zero-times
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use IsCodeword, is_codeword, value
 from Rattle.coilmend.specs.Field use inverse, power, times
 from Rattle.coilmend.specs.Gaps use Fits, fill, filled, gaps_of, if_codeword, missing, total, weight
+from Rattle.coilmend.specs.Lemmas.Code use append-bytes, last-or-before, true-of-codeword
+from Rattle.coilmend.specs.Lemmas.Field use
+    one-times, power-injective, power-small, sum-small, times-cancel, times-not-zero, times-one,
+    times-small, times-zero, times_assoc, times_comm, zero-times
 from native.Bits use bit_xor-zero, bit_xor_assoc, bit_xor_comm, bit_xor_self, zero-bit_xor
 from native.Bool use eqb, ltb
 from native.List use length
@@ -34,12 +34,6 @@ codeword-of-true (suc count) word holds i small =
     let parts = both (is_codeword count word) (eqb (value word (power count)) 0) holds in
     last-or-before i count small (λ same. ap (λ j. value word (power j)) same ∙ grind only parts.1)
       λ less. codeword-of-true count word parts.0 i less
-
-pub true-of-codeword :
-    (count : ℕ) (word : List ℕ) → IsCodeword count word → is_codeword count word ≡ true
-true-of-codeword zero word _ = refl
-true-of-codeword (suc count) word valid =
-    grind only (valid count omega, true-of-codeword count word λ i small. valid i omega)
 
 codeword-same : (count : ℕ) (a b : List ℕ) → a ≡ b → IsCodeword count a → IsCodeword count b
 codeword-same count a b same valid i small =

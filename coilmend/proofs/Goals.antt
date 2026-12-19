@@ -13,9 +13,7 @@ from Rattle.coilmend.crate.needs use
     gaps-fill-returns-goal, gaps-fill-returns-then-not-is_codeword-goal,
     gaps-weight-loop-place-init-goal, gaps-weight-loop-place-preserved-goal,
     gaps-weight-returns-goal
-from Rattle.coilmend.crate.proofs.CodeLaws use length-parity, length-step, parity-valid
-from Rattle.coilmend.crate.proofs.FieldLaws use inverse-small, one-times, times-one
-from Rattle.coilmend.crate.proofs.GapsLaws use true-of-codeword, weight-small
+from Rattle.coilmend.crate.proofs.GapsLaws use weight-small
 from Rattle.coilmend.crate.proofs.LoopLaws use
     byte-at, bytes-of-items, double-high, fill-end, fill-next, get-of-found, get-past, grow-done,
     grow-next, inverse-done, inverse-next, not-codeword, step-done, step-next, times-done,
@@ -24,6 +22,9 @@ from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use is_codeword, parity, value
 from Rattle.coilmend.specs.Field use double, inverse, power, times
 from Rattle.coilmend.specs.Gaps use fill, gaps_of, if_codeword, missing, weight
+from Rattle.coilmend.specs.Lemmas.Code use
+    length-parity, length-step, parity-valid, true-of-codeword
+from Rattle.coilmend.specs.Lemmas.Field use inverse-small, one-times, times-one
 from native.Bits use zero-bit_xor
 from native.Bool use eqb
 from native.List use get_elem?, get_or, length, set
