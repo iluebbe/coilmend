@@ -42,7 +42,7 @@ A codeword may have up to 255 bytes, parity included. Then changing up to `count
 
 ## Using it
 
-Rattle has no package registry. Copy the folder `coilmend/` to your own Bazel workspace, and add `//coilmend` to the `deps` of your crate. [coiltile](https://github.com/iluebbe/coiltile) does that. The build then checks the proofs on your side too.
+Rattle itself has no package registry. Copy the folder `coilmend/` to your own Bazel workspace, and add `//coilmend` to the `deps` of your crate. [coiltile](https://github.com/iluebbe/coiltile) does that. The build then checks the proofs on your side too.
 
 ## Building
 
