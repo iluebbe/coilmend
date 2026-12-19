@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use bit_xor, ℕ, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.coilmend.crate.proofs.LoopLaws use replaced
+from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use
     generator, grow, remainder, remainder_from, step, value, value_from
 from Rattle.coilmend.specs.Field use power, squares, times, times_bits
@@ -15,28 +16,29 @@ from std.Path use ◌≡◌
 abbrev pub field-times : given.field-times-given
 field-times = record {
   bits = λ now.
-      (now.for-counter ≤ 8)
-      × (bit_xor now.product (times_bits (8 - now.for-counter) now.part now.left)
+      (now.bits-counter ≤ 8)
+      × (bit_xor now.product (times_bits (8 - now.bits-counter) now.part now.left)
           ≡ times now.a now.b);
 }
 
 abbrev pub field-inverse : given.field-inverse-given
 field-inverse = record {
   squares = λ now.
-      (now.for-counter ≤ 7)
-      × (times now.product (squares (7 - now.for-counter) now.square) ≡ squares 7 now.a);
+      (now.squares-counter ≤ 7)
+      × (times now.product (squares (7 - now.squares-counter) now.square) ≡ squares 7 now.a);
 }
 
 abbrev pub code-is_codeword : given.code-is_codeword-given
 code-is_codeword = record {
   roots = λ now.
-      (now.root ≡ power now.for-counter)
-      × ((i : ℕ) → i < now.for-counter → value now.word.now (power i) ≡ 0);
+      (now.root ≡ power now.roots-counter)
+      × ((i : ℕ) → i < now.roots-counter → value now.word.now (power i) ≡ 0);
 }
 
 abbrev pub code-generator : given.code-generator-given
 code-generator = record {
-  roots = λ now. (now.root ≡ power now.for-counter) × (now.generator ≡ generator now.for-counter);
+  roots =
+      λ now. (now.root ≡ power now.roots-counter) × (now.generator ≡ generator now.roots-counter);
 }
 
 abbrev pub code-remainder : given.code-remainder-given
@@ -105,6 +107,7 @@ gaps-fill = record {
 abbrev pub gaps-weight : given.gaps-weight-given
 gaps-weight = record {
   loop-place = λ now.
-      times now.weight (weight now.place-iterator now.skipped now.at)
-      ≡ weight now.gaps.now now.skipped now.at;
+      AreBytes now.place-iterator
+      × (times now.weight (weight now.place-iterator now.skipped now.at)
+          ≡ weight now.gaps.now now.skipped now.at);
 }

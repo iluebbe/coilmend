@@ -15,7 +15,7 @@ pub fn times(a: u8, b: u8) -> u8
     let mut product = 0;
     let mut part = a;
     let mut left = b;
-    'bits: for _ in 0..8 {
+    'bits: for _ in 0..8u8 {
         if left % 2 == 1 {
             product ^= part;
         }
@@ -31,7 +31,7 @@ pub fn inverse(a: u8) -> u8
 {
     let mut product = 1;
     let mut square = a;
-    'squares: for _ in 0..7 {
+    'squares: for _ in 0..7u8 {
         square = times(square, square);
         product = times(product, square);
     }

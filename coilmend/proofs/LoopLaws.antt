@@ -1,14 +1,21 @@
 -- What one round of each loop does. The invariants in `Invariants` rest on it.
 
-from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
 from Rattle.coilmend.crate.proofs.CodeLaws use length-grow, length-scale, length-step
-from Rattle.coilmend.specs.Code use add, grow, scale, step
-from Rattle.coilmend.specs.Field use double, times, times_bits
-from native.Bits use bit_xor_assoc, zero-bit_xor
+from Rattle.coilmend.crate.proofs.FieldLaws use
+    one-times, sum-small, times-one, times-small, times_assoc
+from Rattle.coilmend.crate.proofs.GapsLaws use codeword-of-true, weight-small
+from Rattle.coilmend.specs.Bytes use AreBytes
+from Rattle.coilmend.specs.Code use IsCodeword, add, grow, is_codeword, scale, step
+from Rattle.coilmend.specs.Field use double, power, squares, times, times_bits
+from Rattle.coilmend.specs.Gaps use fill, filled, gaps_of, if_codeword, missing, weight
+from native.Bits use bit_xor-zero, bit_xor_assoc, zero-bit_xor
 from native.Bool use eqb, ltb
-from native.List use drop, get_or, length, length-append, set, take
+from native.List use
+    drop, get_elem?, get_or, length, length-append, length-drop, length-set, replicate, set, take
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 -- The code has no room for the ninth bit, so it leaves it out on both sides.
@@ -164,3 +171,290 @@ grow-above i root list =
     get-replaced i i (grow root list) (list ++ [ 0 ])
       (omega (length-grow root list, length-append list [ 0 ])) omega
     ∙ get-append-zero i list
+
+-- The same, as the loops have it.
+
+length-replaced :
+    (i : ℕ) (new old : List ℕ) → length new ≡ length old → length (replaced i new old) ≡ length old
+length-replaced zero new old same = refl
+length-replaced (suc i) [] [] same = refl
+length-replaced (suc i) [] (b ∷ old) same = absurd omega
+length-replaced (suc i) (a ∷ new) [] same = absurd omega
+length-replaced (suc i) (a ∷ new) (b ∷ old) same = ap suc (length-replaced i new old omega)
+
+pub get-of-found : (list : List ℕ) (i a : ℕ) → get_elem? list i ≡ some a → get_or list i 0 ≡ a
+get-of-found [] i a found = absurd cc
+get-of-found (b ∷ list) zero a found = grind only found
+get-of-found (b ∷ list) (suc i) a found = get-of-found list i a found
+
+pub get-past : (list : List ℕ) (i : ℕ) → length list ≤ i → get_or list i 0 ≡ 0
+get-past [] i past = refl
+get-past (b ∷ list) zero past = absurd omega
+get-past (b ∷ list) (suc i) past = get-past list i omega
+
+pub grow-next : (i next root above here : ℕ) (list state after : List ℕ)
+    → next ≡ i + 1
+    → i < length state
+    → above ≡ get_or (1 ∷ list) i 0
+    → state ≡ replaced i (grow root list) (list ++ [ 0 ])
+    → get_elem? state i ≡ some here
+    → after ≡ set state i (bit_xor here (times root above))
+    → (next ≤ length after)
+      × (here ≡ get_or (1 ∷ list) next 0)
+      × (after ≡ replaced next (grow root list) (list ++ [ 0 ]))
+grow-next i next root above here list state after next-is inside above-is state-is found after-is =
+    let long =
+      length-replaced i (grow root list) (list ++ [ 0 ])
+        (omega (length-grow root list, length-append list [ 0 ])) in
+    let same-long : length state ≡ length (list ++ [ 0 ]) = ap length state-is ∙ long in
+    let here-is : get_or (replaced i (grow root list) (list ++ [ 0 ])) i 0 ≡ here =
+      ap (λ it. get_or it i 0) (sym state-is) ∙ get-of-found state i here found in
+    let round = grow-round i root list (omega only (inside, same-long, length-append list [ 0 ])) in
+    let next-suc : next ≡ suc i = omega only next-is in
+    let last : after ≡ replaced (suc i) (grow root list) (list ++ [ 0 ]) =
+      grind only (after-is, state-is, here-is, above-is, round) in
+    (omega only
+        (next-is, inside, ap length after-is, length-set state i (bit_xor here (times root above))),
+      sym here-is ∙ grow-above i root list ∙ ap (λ n. get_or (1 ∷ list) n 0) (sym next-suc),
+      last ∙ ap (λ n. replaced n (grow root list) (list ++ [ 0 ])) (sym next-suc))
+
+pub grow-done : (i root : ℕ) (list state : List ℕ)
+    → i ≤ length state
+    → length state ≤ i
+    → state ≡ replaced i (grow root list) (list ++ [ 0 ])
+    → state ≡ grow root list
+grow-done i root list state below above state-is =
+    let same : length (grow root list) ≡ length (list ++ [ 0 ]) =
+      omega (length-grow root list, length-append list [ 0 ]) in
+    let long = length-replaced i (grow root list) (list ++ [ 0 ]) same in
+    let all : i ≡ length (list ++ [ 0 ]) = omega only (below, above, ap length state-is, long) in
+    state-is
+    ∙ ap (λ n. replaced n (grow root list) (list ++ [ 0 ])) all
+    ∙ replaced-all (grow root list) (list ++ [ 0 ]) same
+
+pub step-next : (i next byte factor below part : ℕ) (divisor old state after : List ℕ)
+    → next ≡ i + 1
+    → length old ≡ length divisor
+    → factor ≡ bit_xor byte (get_or old 0 0)
+    → i < length state
+    → state ≡ replaced i (step divisor old byte) old
+    → below ≡ get_or state (i + 1) 0
+    → get_elem? divisor i ≡ some part
+    → after ≡ set state i (bit_xor below (times factor part))
+    → (next ≤ length after) × (after ≡ replaced next (step divisor old byte) old)
+step-next i next byte factor below part divisor [] state after next-is same factor-is inside
+      state-is below-is found after-is =
+    absurd
+      (omega only (inside, ap length state-is, length-replaced i (step divisor [] byte) [] refl))
+step-next i next byte factor below part divisor (first ∷ rest) state after next-is same factor-is
+      inside state-is below-is found after-is =
+    let new = step divisor (first ∷ rest) byte in
+    let long =
+      length-replaced i new (first ∷ rest)
+        (length-step divisor (first ∷ rest) byte same ∙ sym same) in
+    let within : i < length divisor = omega only (inside, ap length state-is, long, same) in
+    let round = step-round i divisor first rest byte same within in
+    let part-is = get-of-found divisor i part found in
+    let next-suc : next ≡ suc i = omega only next-is in
+    let plus : i + 1 ≡ suc i = omega in
+    let below-there : below ≡ get_or (replaced i new (first ∷ rest)) (suc i) 0 =
+      below-is ∙ ap (λ n. get_or state n 0) plus ∙ ap (λ it. get_or it (suc i) 0) state-is in
+    let last : after ≡ replaced (suc i) new (first ∷ rest) =
+      grind only (after-is, state-is, below-there, factor-is, part-is, round) in
+    (omega only (next-is, inside, ap length after-is,
+        length-set state i (bit_xor below (times factor part))),
+      last ∙ ap (λ n. replaced n new (first ∷ rest)) (sym next-suc))
+
+pub step-done : (i byte : ℕ) (divisor old state : List ℕ)
+    → length old ≡ length divisor
+    → i ≤ length state
+    → length state ≤ i
+    → state ≡ replaced i (step divisor old byte) old
+    → state ≡ step divisor old byte
+step-done i byte divisor old state same below above state-is =
+    let new = step divisor old byte in
+    let same-new = length-step divisor old byte same ∙ sym same in
+    let long = length-replaced i new old same-new in
+    let all : i ≡ length old = omega only (below, above, ap length state-is, long) in
+    state-is ∙ ap (λ n. replaced n new old) all ∙ replaced-all new old same-new
+
+-- What Rattle knows about the bytes of a slice, for lemmas that want `AreBytes`.
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+pub weight-next : (so-far place skipped at : ℕ) (rest : List ℕ)
+    → so-far < 256
+    → place < 256
+    → at < 256
+    → AreBytes rest
+    → times
+        (cond (eqb place skipped) so-far (times so-far (bit_xor at place)))
+        (weight rest skipped at)
+      ≡ times so-far (weight (place ∷ rest) skipped at)
+weight-next so-far place skipped at rest small small-place small-at are = go (eqb place skipped)
+  where
+    go : (skip : Bool)
+        → times (cond skip so-far (times so-far (bit_xor at place))) (weight rest skipped at)
+          ≡ times so-far (times (cond skip 1 (bit_xor at place)) (weight rest skipped at))
+    go true =
+        ap (times so-far)
+          (sym (one-times (weight rest skipped at) (weight-small rest skipped at are small-at)))
+    go false =
+        times_assoc so-far (bit_xor at place) (weight rest skipped at) small
+          (sum-small at place small-at small-place)
+
+-- Filling in goes from the end of the word to its front.
+
+abbrev pub byte-at : (word : List (Option ℕ)) (place : ℕ) → Option ℕ → ℕ
+byte-at word place none = missing word (gaps_of word) place
+byte-at word place (some byte) = byte
+
+drop-found : (word : List (Option ℕ)) (j : ℕ) (element : Option ℕ)
+    → get_elem? word j ≡ some element
+    → drop j word ≡ element ∷ drop (suc j) word
+drop-found [] j element found = absurd cc
+drop-found (one ∷ word) zero element found = grind only found
+drop-found (one ∷ word) (suc j) element found = drop-found word j element found
+
+filled-found : (whole word : List (Option ℕ)) (j : ℕ) (element : Option ℕ)
+    → get_elem? word j ≡ some element
+    → filled whole (gaps_of whole) (drop j word)
+      ≡ byte-at whole (power (length word - suc j)) element
+        ∷ filled whole (gaps_of whole) (drop (suc j) word)
+filled-found whole word j element found =
+    ap (filled whole (gaps_of whole)) (drop-found word j element found) ∙ first element
+  where
+    rest : List (Option ℕ)
+    rest = drop (suc j) word
+
+    first : (one : Option ℕ)
+        → filled whole (gaps_of whole) (one ∷ rest)
+          ≡ byte-at whole (power (length word - suc j)) one ∷ filled whole (gaps_of whole) rest
+    first none =
+        ap (λ n. missing whole (gaps_of whole) (power n) ∷ filled whole (gaps_of whole) rest)
+          (length-drop (suc j) word)
+    first (some byte) = refl
+
+set-zero : (j byte : ℕ) (rest : List ℕ)
+    → set (replicate (suc j) 0 ++ rest) j byte ≡ replicate j 0 ++ (byte ∷ rest)
+unfolding replicate
+set-zero zero byte rest = refl
+set-zero (suc j) byte rest = ap (λ more. 0 ∷ more) (set-zero j byte rest)
+
+pub fill-next :
+    (i next place byte : ℕ) (word : List (Option ℕ)) (element : Option ℕ) (state after : List ℕ)
+    → next ≡ i - 1
+    → 0 < i
+    → place ≡ power (length word - i)
+    → state ≡ replicate i 0 ++ filled word (gaps_of word) (drop i word)
+    → get_elem? word next ≡ some element
+    → byte ≡ byte-at word place element
+    → after ≡ set state next byte
+    → after ≡ replicate next 0 ++ filled word (gaps_of word) (drop next word)
+fill-next zero next place byte word element state after next-is some-left place-is state-is found
+      byte-is after-is =
+    absurd omega
+fill-next (suc j) next place byte word element state after next-is some-left place-is state-is found
+      byte-is after-is =
+    let same : next ≡ j = omega only next-is in
+    let rest = filled word (gaps_of word) (drop (suc j) word) in
+    let found-there : get_elem? word j ≡ some element = ap (get_elem? word) (sym same) ∙ found in
+    let byte-there : byte ≡ byte-at word (power (length word - suc j)) element =
+      byte-is ∙ ap (λ it. byte-at word it element) place-is in
+    after-is
+    ∙ ap (λ it. set it next byte) state-is
+    ∙ ap (λ n. set (replicate (suc j) 0 ++ rest) n byte) same
+    ∙ set-zero j byte rest
+    ∙ ap (λ it. replicate j 0 ++ (it ∷ rest)) byte-there
+    ∙ ap (λ it. replicate j 0 ++ it) (sym (filled-found word word j element found-there))
+    ∙ ap (λ n. replicate n 0 ++ filled word (gaps_of word) (drop n word)) (sym same)
+
+pub fill-end : (count i : ℕ) (word : List (Option ℕ)) (state : List ℕ)
+    → i ≤ 0
+    → length word ≤ 255
+    → length (gaps_of word) ≤ count
+    → state ≡ replicate i 0 ++ filled word (gaps_of word) (drop i word)
+    → fill count word ≡ if_codeword count state
+unfolding replicate
+fill-end count (suc i) word state none-left long few state-is = absurd omega
+fill-end count zero word state none-left long few state-is = grind only (long, few, state-is)
+
+pub not-codeword : (count : ℕ) (word : List ℕ) (answer : Bool)
+    → answer ≡ false
+    → (IsCodeword count word → answer ≡ true)
+    → is_codeword count word ≡ false
+not-codeword count word answer is damaged = go (is_codeword count word) refl
+  where
+    go : (test : Bool) → is_codeword count word ≡ test → test ≡ false
+    go false _ = refl
+    go true holds = absurd (grind only (is, damaged (codeword-of-true count word holds)))
+
+-- The loops over a field's bits and squares, whose counter is a `u8`.
+
+pub times-next : (count next product part left product-after part-after left-after whole : ℕ)
+    → next ≡ (count + 1) % 256
+    → count < 8
+    → product-after ≡ cond (eqb (left % 2) 1) (bit_xor product part) product
+    → part-after ≡ double part
+    → left-after ≡ left / 2
+    → bit_xor product (times_bits (8 - count) part left) ≡ whole
+    → (next ≤ 8) × (bit_xor product-after (times_bits (8 - next) part-after left-after) ≡ whole)
+times-next count next product part left product-after part-after left-after whole next-is some-left
+      product-is part-is left-is before =
+    let bits = 8 - next in
+    let more : 8 - count ≡ suc bits = omega only (next-is, some-left) in
+    let added = cond (eqb (left % 2) 1) (bit_xor product part) product in
+    (omega only (next-is, some-left),
+      ap (λ it. bit_xor it (times_bits bits part-after left-after)) product-is
+        ∙ ap (λ it. bit_xor added (times_bits bits it left-after)) part-is
+        ∙ ap (λ it. bit_xor added (times_bits bits (double part) it)) left-is
+        ∙ times-round product bits part left
+        ∙ ap (λ n. bit_xor product (times_bits n part left)) (sym more)
+        ∙ before)
+
+pub times-done : (count product part left whole : ℕ)
+    → 8 ≤ count
+    → bit_xor product (times_bits (8 - count) part left) ≡ whole
+    → product ≡ whole
+times-done count product part left whole all before =
+    let none-left : 8 - count ≡ 0 = omega only all in
+    sym (bit_xor-zero product)
+    ∙ ap (λ n. bit_xor product (times_bits n part left)) (sym none-left)
+    ∙ before
+
+pub inverse-next : (count next product square product-after square-after whole : ℕ)
+    → next ≡ (count + 1) % 256
+    → count < 7
+    → product < 256
+    → square < 256
+    → square-after ≡ times square square
+    → product-after ≡ times product square-after
+    → times product (squares (7 - count) square) ≡ whole
+    → (next ≤ 7) × (times product-after (squares (7 - next) square-after) ≡ whole)
+inverse-next count next product square product-after square-after whole next-is some-left small
+      small-square square-is product-is before =
+    let left = 7 - next in
+    let more : 7 - count ≡ suc left = omega only (next-is, some-left) in
+    let twice = times square square in
+    (omega only (next-is, some-left),
+      ap (λ it. times it (squares left square-after)) product-is
+        ∙ ap (λ it. times (times product it) (squares left it)) square-is
+        ∙ times_assoc product twice (squares left twice) small
+            (times-small square square small-square small-square)
+        ∙ ap (λ n. times product (squares n square)) (sym more)
+        ∙ before)
+
+pub inverse-done : (count product square whole : ℕ)
+    → 7 ≤ count
+    → product < 256
+    → times product (squares (7 - count) square) ≡ whole
+    → product ≡ whole
+inverse-done count product square whole all small before =
+    let none-left : 7 - count ≡ 0 = omega only all in
+    sym (times-one product small)
+    ∙ ap (λ n. times product (squares n square)) (sym none-left)
+    ∙ before

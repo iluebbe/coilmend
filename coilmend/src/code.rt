@@ -2,10 +2,8 @@
 
 use crate::field;
 
-ghost {
-    use Rattle.coilmend.specs.Code as twin
-    from native.List use length
-};
+ghost { use Rattle.coilmend.specs.Code as twin };
+ghost { from native.List use length };
 
 /// The bytes to append to the message. A code can only promise something if both together are at most 255 bytes.
 pub fn parity(message: &[u8], count: u8) -> Vec<u8>

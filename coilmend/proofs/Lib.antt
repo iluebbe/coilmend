@@ -3,6 +3,8 @@ mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 mod CodeLaws
 mod DistanceLaws
 mod FieldLaws
+mod GapsLaws
+pub mod Goals
 mod LoopLaws
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
