@@ -17,6 +17,8 @@ import tempfile
 from bugs import BUGS
 
 CRATE = "coilmend"
+# A bug may make a loop endless, so a program with one gets 2 GiB of memory and 60 seconds.
+LIMITS = ("prlimit", "--as=2147483648", "--cpu=60")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CLAUSE = re.compile(r"\s*(ghost|requires|ensures)\b")
 ATTRIBUTE = re.compile(r"\s*#!?\[(targets\(.*\)|total|partial)\]")
@@ -54,8 +56,8 @@ def build(folder, sources):
     return folder / "cli"
 
 
-def differential(program, *arguments, **options):
-    return subprocess.run([sys.executable, ROOT / "tests/differential.py", *arguments, program], **options)
+def differential(program, *arguments, before=(), **options):
+    return subprocess.run([*before, sys.executable, ROOT / "tests/differential.py", *arguments, program], **options)
 
 
 def is_found(folder, sources, bug):
@@ -63,8 +65,8 @@ def is_found(folder, sources, bug):
     if sources[name].count(old) != 1:
         raise SystemExit(f"{name} has to have this once: {old}")
     program = build(folder, {**sources, name: sources[name].replace(old, new)})
-    result = differential(program, "--seed", "1", "--cases", "2000", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return result.returncode != 0
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    return differential(program, "--seed", "1", "--cases", "2000", before=LIMITS, **quiet).returncode != 0
 
 
 def main():
@@ -77,6 +79,8 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = pathlib.Path(folder)
         program = build(work / "plain", sources)
+        # If the limits stopped the right program too, they would seem to find every bug.
+        differential(program, "--seed", "1", "--cases", "2000", before=LIMITS, stdout=subprocess.DEVNULL, check=True)
         rustc(work / "plain", "--test", "--crate-name", "unit", "lib.rs")
         subprocess.run([work / "plain/unit", "--quiet"], check=True)
         differential(program, *rest, check=True)
