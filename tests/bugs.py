@@ -18,6 +18,12 @@ BUGS = [
     ("gaps.rt", "gaps.len() > count as usize", "gaps.len() > count as usize + 1"),
     ("gaps.rt", "if !code::is_codeword(&filled, count)", "if filled.len() > 255"),
     ("mend.rt", "word.len() > 255", "word.len() > 254"),
+    (
+        "mend.rt",
+        "    if word.len() > 255 {\n        return None;\n",
+        "    if word.len() > 255 {\n"
+        "        return if code::is_codeword(word, count) { Some(word.to_vec()) } else { None };\n",
+    ),
     ("mend.rt", "units(count / 2 + 1)", "units(count / 2)"),
     ("mend.rt", "0..count / 2 {", "1..count / 2 {"),
     ("mend.rt", "combine(product, other, dot(row, other), vector)", "combine(product, other, product, vector)"),

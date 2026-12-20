@@ -11,6 +11,7 @@ ghost { from native.List use length };
 /// Gives `None` if there is none, or if the word has more than 255 bytes. The time grows with the cube of `count`.
 pub fn mend(word: &[u8], count: u8) -> Option<Vec<u8>>
     ensures near { (mended : _) → result ≡ Some mended → twin.IsNear count word.now mended }
+    ensures short { (mended : _) → result ≡ Some mended → length word.now ≤ 255 }
     ensures found {
         (near : _) → length word.now ≤ 255 → twin.IsNear count word.now near → result ≡ Some near
     }
