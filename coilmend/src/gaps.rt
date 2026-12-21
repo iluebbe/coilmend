@@ -36,7 +36,7 @@ pub fn fill(word: &[Option<u8>], count: u8) -> Option<Vec<u8>>
 }
 
 /// The power of 2 for each gap's place, the last one first.
-fn gaps_of(word: &[Option<u8>]) -> Vec<u8>
+pub(crate) fn gaps_of(word: &[Option<u8>]) -> Vec<u8>
     ensures { result ≡ twin.gaps_of word.now }
 {
     let mut gaps = Vec::new();
@@ -70,7 +70,7 @@ fn missing(word: &[Option<u8>], gaps: &[u8], place: u8) -> u8
 }
 
 /// A factor that is 0 at every gap but the one that is skipped.
-fn weight(gaps: &[u8], skipped: u8, at: u8) -> u8
+pub(crate) fn weight(gaps: &[u8], skipped: u8, at: u8) -> u8
     ensures { result ≡ twin.weight gaps.now skipped at }
 {
     let mut weight = 1;

@@ -93,11 +93,11 @@ weight-small (place ∷ rest) skipped at are small =
     go true = omega
     go false = sum-small at place small are.0
 
-abbrev has : (place : ℕ) → List ℕ → Bool
+abbrev pub has : (place : ℕ) → List ℕ → Bool
 has _ [] = false
 has place (other ∷ rest) = eqb place other || has place rest
 
-weight-gap : (gaps : List ℕ) (skipped at : ℕ)
+pub weight-gap : (gaps : List ℕ) (skipped at : ℕ)
     → AreBytes gaps
     → at < 256
     → has at gaps ≡ true
@@ -143,17 +143,17 @@ weight-skipped (place ∷ rest) skipped are small =
 
 -- The word with each byte times its factor. It loses a root for each gap but the skipped one.
 
-abbrev weigh : (gaps : List ℕ) (skipped : ℕ) → List ℕ → List ℕ
+abbrev pub weigh : (gaps : List ℕ) (skipped : ℕ) → List ℕ → List ℕ
 weigh _ _ [] = []
 weigh gaps skipped (byte ∷ rest) =
     times (weight gaps skipped (power (length rest))) byte ∷ weigh gaps skipped rest
 
-length-weigh :
+pub length-weigh :
     (gaps : List ℕ) (skipped : ℕ) (word : List ℕ) → length (weigh gaps skipped word) ≡ length word
 length-weigh gaps skipped [] = refl
 length-weigh gaps skipped (byte ∷ rest) = omega (length-weigh gaps skipped rest)
 
-weigh-bytes : (gaps : List ℕ) (skipped : ℕ) (word : List ℕ)
+pub weigh-bytes : (gaps : List ℕ) (skipped : ℕ) (word : List ℕ)
     → AreBytes gaps
     → AreBytes word
     → AreBytes (weigh gaps skipped word)
@@ -208,7 +208,7 @@ weigh-thin place gaps skipped (byte ∷ rest) small are is =
           ∷ more)
         (weigh-thin place gaps skipped rest small are is)
 
-abbrev others : (gaps : List ℕ) (skipped : ℕ) → ℕ
+abbrev pub others : (gaps : List ℕ) (skipped : ℕ) → ℕ
 others [] _ = 0
 others (place ∷ rest) skipped = cond (eqb place skipped) 0 1 + others rest skipped
 
@@ -222,7 +222,7 @@ others-fewer [] skipped there = absurd cc
 others-fewer (place ∷ rest) skipped there =
     grind (others-all rest skipped, others-fewer rest skipped)
 
-weigh-valid : (gaps : List ℕ) (skipped count : ℕ) (word : List ℕ)
+pub weigh-valid : (gaps : List ℕ) (skipped count : ℕ) (word : List ℕ)
     → AreBytes gaps
     → AreBytes word
     → IsCodeword (others gaps skipped + count) word
@@ -296,7 +296,7 @@ fits-length (_ ∷ _) [] fits = absurd fits
 fits-length (none ∷ torn) (_ ∷ word) fits = omega (fits-length torn word fits)
 fits-length (some _ ∷ torn) (_ ∷ word) fits = omega (fits-length torn word fits.1)
 
-abbrev Covers : List ℕ → List (Option ℕ) → Type 0
+abbrev pub Covers : List ℕ → List (Option ℕ) → Type 0
 Covers _ [] = Unit {0}
 Covers gaps (none ∷ rest) = (has (power (length rest)) gaps ≡ true) × Covers gaps rest
 Covers gaps (some _ ∷ rest) = Covers gaps rest
@@ -417,13 +417,13 @@ covers-more gaps more (none ∷ rest) covers =
     (has-left (power (length rest)) gaps more covers.0, covers-more gaps more rest covers.1)
 covers-more gaps more (some _ ∷ rest) covers = covers-more gaps more rest covers
 
-covers-own : (torn : List (Option ℕ)) → Covers (gaps_of torn) torn
+pub covers-own : (torn : List (Option ℕ)) → Covers (gaps_of torn) torn
 covers-own [] = record {}
 covers-own (none ∷ rest) = (has-last (power (length rest)) (gaps_of rest),
     covers-more (gaps_of rest) [ power (length rest) ] rest (covers-own rest))
 covers-own (some _ ∷ rest) = covers-own rest
 
-gaps-bytes : (torn : List (Option ℕ)) → AreBytes (gaps_of torn)
+pub gaps-bytes : (torn : List (Option ℕ)) → AreBytes (gaps_of torn)
 gaps-bytes [] = record {}
 gaps-bytes (none ∷ rest) =
     append-bytes (gaps_of rest) [ power (length rest) ] (gaps-bytes rest)

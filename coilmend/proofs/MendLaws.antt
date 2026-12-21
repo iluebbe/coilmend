@@ -293,7 +293,7 @@ differ-at-gaps polynomial (a ∷ word) (b ∷ other) fits =
 
 -- ---- Both directions
 
-some-locator : (count : ℕ) (word : List ℕ)
+pub some-locator : (count : ℕ) (word : List ℕ)
     → AreBytes word
     → IsSome (count / 2) (values count 0 word) (locator count word)
 some-locator count word are =
@@ -321,12 +321,13 @@ mend-sound count word near are are-near short is =
       omega only (differ-at-gaps polynomial word near found.0, few-gaps count word are short),
       found.1)
 
-pub mend-complete : (count : ℕ) (word near : List ℕ)
+-- The locator is 0 wherever the word differs from the codeword that is near.
+pub locator-fits : (count : ℕ) (word near : List ℕ)
     → AreBytes word
     → length word ≤ 255
     → IsNear count word near
-    → mend count word ≡ some near
-mend-complete count word near are short is =
+    → Fits (torn (locator count word) word) near
+locator-fits count word near are short is =
     let are-near = is.0 in
     let same = is.1 in
     let valid = is.3 in
@@ -354,6 +355,15 @@ mend-complete count word near are short is =
     let none-left =
       light half (sieve polynomial damage) (sieve-bytes polynomial damage it.0 are-damage)
         (omega only (length-sieve polynomial damage, long, short)) few valid-sieve in
-    fill-complete count (torn polynomial word) near are-near
-      (fits-torn polynomial word near it.0 are are-near same none-left) valid
-      (omega only (length-torn polynomial word, short)) (omega only (few-gaps count word are short))
+    fits-torn polynomial word near it.0 are are-near same none-left
+
+pub mend-complete : (count : ℕ) (word near : List ℕ)
+    → AreBytes word
+    → length word ≤ 255
+    → IsNear count word near
+    → mend count word ≡ some near
+mend-complete count word near are short is =
+    fill-complete count (torn (locator count word) word) near is.0
+      (locator-fits count word near are short is) is.3
+      (omega only (length-torn (locator count word) word, short))
+      (omega only (few-gaps count word are short))

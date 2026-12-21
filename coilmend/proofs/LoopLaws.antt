@@ -9,7 +9,7 @@ from Rattle.coilmend.specs.Gaps use fill, filled, gaps_of, if_codeword, missing,
 from Rattle.coilmend.specs.Lemmas.Code use length-grow, length-scale, length-step
 from Rattle.coilmend.specs.Lemmas.Field use
     one-times, sum-small, times-one, times-small, times_assoc
-from Rattle.coilmend.specs.Mend use dot, evaluate, torn
+from Rattle.coilmend.specs.Mend use ArePresent, dot, evaluate, torn, torn_more, weighed
 from native.Bits use bit_xor-zero, bit_xor_assoc, zero-bit_xor
 from native.Bool use eqb, ltb
 from native.List use
@@ -18,7 +18,7 @@ from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
 from std.Option use Option, none, some
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 -- The code has no room for the ninth bit, so it leaves it out on both sides.
 abbrev doubled : ℕ → ℕ
@@ -567,3 +567,141 @@ torn-byte polynomial word (suc j) next place byte state after next-is _ inside p
     ∙ set-none j (some byte) rest
     ∙ ap (λ it. replicate j none ++ it) (sym kept)
     ∙ ap (λ n. replicate n none ++ torn polynomial (drop n word)) (sym same)
+
+-- ---- Bytes wrong and bytes missing
+
+drop-at : {A : Type 0} (word : List A) (j : ℕ) (x : A)
+    → get_elem? word j ≡ some x
+    → drop j word ≡ x ∷ drop (suc j) word
+drop-at [] j x is = absurd (grind only is)
+drop-at (y ∷ word) zero x is = ap (λ it. it ∷ word) (grind only is)
+drop-at (y ∷ word) (suc j) x is = drop-at word j x is
+
+drop-split : {A : Type 0} (word : List A) (j : ℕ)
+    → j < length word
+    → (x : A) × (drop j word ≡ x ∷ drop (suc j) word)
+drop-split [] j inside = absurd omega
+drop-split (y ∷ word) zero _ = (y, refl)
+drop-split (y ∷ word) (suc j) inside = drop-split word j (omega only inside)
+
+keep-zero : (j : ℕ) (rest : List ℕ) → replicate (suc j) 0 ++ rest ≡ replicate j 0 ++ (0 ∷ rest)
+unfolding replicate
+keep-zero zero rest = refl
+keep-zero (suc j) rest = ap (λ more. 0 ∷ more) (keep-zero j rest)
+
+-- A round of `weighed` leaves a gap 0 or writes the byte times its factor.
+pub weighed-gap : (gaps : List ℕ) (word : List (Option ℕ)) (i next : ℕ) (state : List ℕ)
+    → next ≡ i - 1
+    → 0 < i
+    → state ≡ replicate i 0 ++ weighed gaps (drop i word)
+    → get_elem? word next ≡ some none
+    → state ≡ replicate next 0 ++ weighed gaps (drop next word)
+weighed-gap gaps word zero next state _ some-left _ _ = absurd omega
+weighed-gap gaps word (suc j) next state next-is _ state-is found =
+    let same : next ≡ j = omega only next-is in
+    let here : drop j word ≡ none ∷ drop (suc j) word =
+      drop-at word j none (ap (get_elem? word) (sym same) ∙ found) in
+    state-is
+    ∙ keep-zero j (weighed gaps (drop (suc j) word))
+    ∙ ap (λ it. replicate j 0 ++ weighed gaps it) (sym here)
+    ∙ ap (λ n. replicate n 0 ++ weighed gaps (drop n word)) (sym same)
+
+pub weighed-byte :
+    (gaps : List ℕ) (word : List (Option ℕ)) (i next place byte : ℕ) (state after : List ℕ)
+    → next ≡ i - 1
+    → 0 < i
+    → place ≡ power (length word - i)
+    → state ≡ replicate i 0 ++ weighed gaps (drop i word)
+    → get_elem? word next ≡ some (some byte)
+    → after ≡ set state next (times (weight gaps 0 place) byte)
+    → after ≡ replicate next 0 ++ weighed gaps (drop next word)
+weighed-byte gaps word zero next place byte state after _ some-left _ _ _ _ = absurd omega
+weighed-byte gaps word (suc j) next place byte state after next-is _ place-is state-is found
+      after-is =
+    let same : next ≡ j = omega only next-is in
+    let rest = drop (suc j) word in
+    let here : drop j word ≡ some byte ∷ rest =
+      drop-at word j (some byte) (ap (get_elem? word) (sym same) ∙ found) in
+    let at : place ≡ power (length rest) = place-is ∙ ap power (sym (length-drop (suc j) word)) in
+    after-is
+    ∙ ap (λ it. set it next (times (weight gaps 0 place) byte)) state-is
+    ∙ ap (λ n. set (replicate (suc j) 0 ++ weighed gaps rest) n (times (weight gaps 0 place) byte))
+        same
+    ∙ set-zero j (times (weight gaps 0 place) byte) (weighed gaps rest)
+    ∙ ap (λ p. replicate j 0 ++ (times (weight gaps 0 p) byte ∷ weighed gaps rest)) at
+    ∙ ap (λ it. replicate j 0 ++ weighed gaps it) (sym here)
+    ∙ ap (λ n. replicate n 0 ++ weighed gaps (drop n word)) (sym same)
+
+-- Each byte that `weighed` reads is a byte.
+pub present-next : (word : List (Option ℕ)) (i next : ℕ) (x : Option ℕ)
+    → next ≡ i - 1
+    → 0 < i
+    → ArePresent (drop i word)
+    → get_elem? word next ≡ some x
+    → ((byte : ℕ) → x ≡ some byte → byte < 256)
+    → ArePresent (drop next word)
+present-next word zero next x _ some-left _ _ _ = absurd omega
+present-next word (suc j) next x next-is _ present found small =
+    let same : next ≡ j = omega only next-is in
+    let here : drop j word ≡ x ∷ drop (suc j) word =
+      drop-at word j x (ap (get_elem? word) (sym same) ∙ found) in
+    subst ArePresent (sym here ∙ ap (λ n. drop n word) (sym same)) (go x small)
+  where
+    go : (y : Option ℕ)
+        → ((byte : ℕ) → y ≡ some byte → byte < 256)
+        → ArePresent (y ∷ drop (suc j) word)
+    go none _ = present
+    go (some byte) bytes = (bytes byte refl, present)
+
+-- A round of `tear_more` either takes the byte away or keeps what is there.
+pub torn_more-gap :
+    (polynomial : List ℕ) (word : List (Option ℕ)) (i next place : ℕ) (state : List (Option ℕ))
+    → next ≡ i - 1
+    → 0 < i
+    → i ≤ length word
+    → place ≡ power (length word - i)
+    → state ≡ replicate i none ++ torn_more polynomial (drop i word)
+    → evaluate polynomial place ≡ 0
+    → state ≡ replicate next none ++ torn_more polynomial (drop next word)
+torn_more-gap polynomial word zero next place state _ some-left _ _ _ _ = absurd omega
+torn_more-gap polynomial word (suc j) next place state next-is _ inside place-is state-is is-root =
+    let same : next ≡ j = omega only next-is in
+    let rest = drop (suc j) word in
+    let split = drop-split word j (omega only inside) in
+    let at : power (length rest) ≡ place = ap power (length-drop (suc j) word) ∙ sym place-is in
+    let root : eqb (evaluate polynomial (power (length rest))) 0 ≡ true =
+      ap (λ p. eqb (evaluate polynomial p) 0) at ∙ ap (λ v. eqb v 0) is-root in
+    state-is
+    ∙ keep-none j (torn_more polynomial rest)
+    ∙ ap (λ it. replicate j none ++ (it ∷ torn_more polynomial rest))
+        (sym (ap (λ b. cond b none split.0) root))
+    ∙ ap (λ it. replicate j none ++ torn_more polynomial it) (sym split.1)
+    ∙ ap (λ n. replicate n none ++ torn_more polynomial (drop n word)) (sym same)
+
+pub torn_more-kept :
+    (polynomial : List ℕ) (word : List (Option ℕ)) (i next place : ℕ) (x : Option ℕ)
+    (state after : List (Option ℕ))
+    → next ≡ i - 1
+    → 0 < i
+    → place ≡ power (length word - i)
+    → state ≡ replicate i none ++ torn_more polynomial (drop i word)
+    → evaluate polynomial place ≢ 0
+    → get_elem? word next ≡ some x
+    → after ≡ set state next x
+    → after ≡ replicate next none ++ torn_more polynomial (drop next word)
+torn_more-kept polynomial word zero next place x state after _ some-left _ _ _ _ _ = absurd omega
+torn_more-kept polynomial word (suc j) next place x state after next-is _ place-is state-is no-root
+      found after-is =
+    let same : next ≡ j = omega only next-is in
+    let rest = drop (suc j) word in
+    let here : drop j word ≡ x ∷ rest = drop-at word j x (ap (get_elem? word) (sym same) ∙ found) in
+    let at : power (length rest) ≡ place = ap power (length-drop (suc j) word) ∙ sym place-is in
+    let kept : eqb (evaluate polynomial (power (length rest))) 0 ≡ false =
+      ap (λ p. eqb (evaluate polynomial p) 0) at ∙ grind only no-root in
+    after-is
+    ∙ ap (λ it. set it next x) state-is
+    ∙ ap (λ n. set (replicate (suc j) none ++ torn_more polynomial rest) n x) same
+    ∙ set-none j x (torn_more polynomial rest)
+    ∙ ap (λ b. replicate j none ++ (cond b none x ∷ torn_more polynomial rest)) (sym kept)
+    ∙ ap (λ it. replicate j none ++ torn_more polynomial it) (sym here)
+    ∙ ap (λ n. replicate n none ++ torn_more polynomial (drop n word)) (sym same)

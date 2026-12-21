@@ -21,6 +21,11 @@ fn run(operation: u8, number: u8, data: &[u8]) -> Vec<u8> {
         // Whether there is a codeword that is near, and then that.
         6 => mend::mend(data, number).map_or(vec![0], |mended| [vec![1], mended].concat()),
         5 => data.iter().map(|&it| field::inverse(it)).collect(),
+        // As for filling, and then as for mending.
+        7 => {
+            let word: Vec<Option<u8>> = data.chunks(2).map(|it| (it[0] != 0).then_some(it[1])).collect();
+            mend::mend_torn(&word, number).map_or(vec![0], |mended| [vec![1], mended].concat())
+        }
         _ => panic!("unknown operation"),
     }
 }

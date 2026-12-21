@@ -1,10 +1,10 @@
 -- Words with wrong bytes whose places aren't known, and the codeword that is near.
 
-from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌*◌, ◌+◌, ◌/◌, ◌≤◌
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
 from Rattle.coilmend.specs.Bytes use AreBytes
 from Rattle.coilmend.specs.Code use IsCodeword, value
 from Rattle.coilmend.specs.Field use power, times
-from Rattle.coilmend.specs.Gaps use fill
+from Rattle.coilmend.specs.Gaps use fill, gaps_of, weight
 from native.Bool use eqb
 from native.List use drop, length, replicate
 from std.Bool use cond
@@ -86,3 +86,46 @@ torn polynomial (byte ∷ rest) =
 
 abbrev pub mend : (count : ℕ) → List ℕ → Option (List ℕ)
 mend count word = fill count (torn (locator count word) word)
+
+-- ---- Bytes wrong and bytes missing in the same word
+
+-- The bytes that are there are bytes.
+abbrev pub ArePresent : List (Option ℕ) → Type 0
+ArePresent [] = Unit {0}
+ArePresent (none ∷ rest) = ArePresent rest
+ArePresent (some byte ∷ rest) = (byte < 256) × ArePresent rest
+
+-- In how many places the bytes that are there differ from the other word.
+abbrev pub misses : List (Option ℕ) → List ℕ → ℕ
+misses [] _ = 0
+misses (_ ∷ _) [] = 0
+misses (none ∷ torn) (_ ∷ word) = misses torn word
+misses (some a ∷ torn) (b ∷ word) = cond (eqb a b) 0 1 + misses torn word
+
+-- A codeword as long as the word, which differs from it in few of the bytes that are there. Each of those costs two
+-- bytes of parity, and each byte that is missing costs one.
+abbrev pub IsNearTorn : (count : ℕ) (torn : List (Option ℕ)) (near : List ℕ) → Type 0
+IsNearTorn count torn near =
+    AreBytes near
+    × (length near ≡ length torn)
+    × (misses torn near * 2 + length (gaps_of torn) ≤ count)
+    × IsCodeword count near
+
+-- Each byte that is there times a factor that is 0 at every gap, and 0 for each gap. Its values at the roots are the
+-- values of the wrong bytes, with a root less for each gap.
+abbrev pub weighed : (gaps : List ℕ) → List (Option ℕ) → List ℕ
+weighed _ [] = []
+weighed gaps (none ∷ rest) = 0 ∷ weighed gaps rest
+weighed gaps (some byte ∷ rest) =
+    times (weight gaps 0 (power (length rest))) byte ∷ weighed gaps rest
+
+-- Also no byte where the polynomial is 0.
+abbrev pub torn_more : (polynomial : List ℕ) → List (Option ℕ) → List (Option ℕ)
+torn_more _ [] = []
+torn_more polynomial (byte ∷ rest) =
+    cond (eqb (evaluate polynomial (power (length rest))) 0) none byte ∷ torn_more polynomial rest
+
+abbrev pub mend_torn : (count : ℕ) → List (Option ℕ) → Option (List ℕ)
+mend_torn count torn =
+    fill count
+      (torn_more (locator (count - length (gaps_of torn)) (weighed (gaps_of torn) torn)) torn)

@@ -11,8 +11,8 @@ import struct
 import subprocess
 import sys
 
-TIMES, GENERATOR, PARITY, IS_CODEWORD, FILL, INVERSE, MEND = range(7)
-NAMES = ["times", "generator", "parity", "is_codeword", "fill", "inverse", "mend"]
+TIMES, GENERATOR, PARITY, IS_CODEWORD, FILL, INVERSE, MEND, MEND_TORN = range(8)
+NAMES = ["times", "generator", "parity", "is_codeword", "fill", "inverse", "mend", "mend_torn"]
 
 POWERS = [1]
 while len(POWERS) < 255:
@@ -124,6 +124,61 @@ def mended(word, count):
     return bytes(answer)
 
 
+def berlekamp(values):
+    """The shortest feedback that gives these values, by the algorithm of Berlekamp and Massey, and its length."""
+    locator, before, size, since, last = [1], [1], 0, 1, 1
+    for i in range(len(values)):
+        wrong = 0
+        for j in range(min(size, len(locator) - 1) + 1):
+            wrong ^= TABLE[locator[j]][values[i - j]]
+        if not wrong:
+            since += 1
+            continue
+        factor = TABLE[TABLE[wrong][INVERSES[last]]]
+        moved = [0] * since + [factor[it] for it in before]
+        width = max(len(locator), len(moved))
+        grown = [a ^ b for a, b in zip(locator + [0] * (width - len(locator)), moved + [0] * (width - len(moved)))]
+        if 2 * size <= i:
+            before, size, since, last = locator, i + 1 - size, 1, wrong
+        else:
+            since += 1
+        locator = grown
+    while len(locator) > 1 and not locator[-1]:
+        locator.pop()
+    return locator, size
+
+
+def mended_torn(word, count):
+    """Takes the gaps out of the values with Forney's syndromes, finds the wrong bytes from what is left, and then fills
+    both in. Gives the codeword only if it differs in few enough of the bytes that are there."""
+    if len(word) > 255:
+        return None
+    gaps = [len(word) - 1 - i for i, byte in enumerate(word) if byte is None]
+    if len(gaps) > count:
+        return None
+    zeroed = bytes(0 if byte is None else byte for byte in word)
+    values = [value(zeroed[::-1], POWERS[i % 255]) for i in range(count)]
+    erasures = [1]
+    for place in gaps:
+        erasures = [a ^ TABLE[POWERS[place]][b] for a, b in zip(erasures + [0], [0] + erasures)]
+    forney = []
+    for i in range(len(gaps), count):
+        total = 0
+        for m, coefficient in enumerate(erasures):
+            total ^= TABLE[coefficient][values[i - m]]
+        forney.append(total)
+    locator, size = berlekamp(forney)
+    places = [place for place in range(len(word)) if not value(locator, POWERS[-place % 255])]
+    if 2 * size + len(gaps) > count or len(places) != size or len(locator) != size + 1:
+        return None
+    errata = set(gaps) | set(places)
+    found = filled([None if len(word) - 1 - i in errata else byte for i, byte in enumerate(word)], count)
+    if found is None:
+        return None
+    misses = sum(byte is not None and byte != other for byte, other in zip(word, found))
+    return found if 2 * misses + len(gaps) <= count else None
+
+
 def expected(operation, number, data):
     if operation == TIMES:
         return data.translate(TABLE[number])
@@ -138,6 +193,9 @@ def expected(operation, number, data):
         return b"\0" if answer is None else b"\1" + answer
     if operation == FILL:
         answer = filled([byte if is_there else None for is_there, byte in zip(data[::2], data[1::2])], number)
+        return b"\0" if answer is None else b"\1" + answer
+    if operation == MEND_TORN:
+        answer = mended_torn([byte if is_there else None for is_there, byte in zip(data[::2], data[1::2])], number)
         return b"\0" if answer is None else b"\1" + answer
     # A word shorter than its parity is valid only if it is 0, as every other polynomial has fewer roots.
     if len(data) < number:
@@ -175,6 +233,7 @@ def random_cases(source, count):
         if source.randrange(4) == 0:
             yield torn(source)
             yield hurt_word(source)
+            yield torn_and_hurt(source)
 
 
 def hurt_word(source):
@@ -204,6 +263,27 @@ def torn(source):
         word[source.randrange(len(word))] ^= source.randrange(1, 256)
     pairs = [(0, source.randrange(256)) if i in set(gaps) else (1, byte) for i, byte in enumerate(word)]
     return FILL, number, bytes(it for pair in pairs for it in pair)
+
+
+def torn_and_hurt(source):
+    """A codeword with gaps and wrong bytes, sometimes as many as can be mended, and sometimes more or something else."""
+    number = source.choice([source.randrange(8), source.randrange(31), source.randrange(31), source.randrange(80)])
+    size = source.choice([source.randrange(12), source.randrange(60), 255 - number, 256 - number])
+    data = source.randbytes(size)
+    whole = data + parity(data, number)
+    word = bytearray(whole)
+    places = list(range(len(word)))
+    source.shuffle(places)
+    gaps = min(len(word), source.choice([0, source.randint(0, number), number, number + 1]))
+    most = max(0, number - gaps) // 2
+    wrong = min(len(word) - gaps, source.choice([0, most, most, most + 1, source.randint(0, most + 1)]))
+    for at in places[gaps : gaps + wrong]:
+        word[at] ^= source.randrange(1, 256)
+    torn_word = [None if i in set(places[:gaps]) else byte for i, byte in enumerate(word)]
+    if len(word) <= 255 and 2 * wrong + gaps <= number and mended_torn(torn_word, number) != whole:
+        raise SystemExit(f"the other implementation doesn't mend {torn_word!r} with {number} bytes of parity")
+    pairs = [(0, source.randrange(256)) if byte is None else (1, byte) for byte in torn_word]
+    return MEND_TORN, number, bytes(it for pair in pairs for it in pair)
 
 
 def damaged(source, word, number):
@@ -237,7 +317,7 @@ def compare(program, cases):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program")
-    parser.add_argument("--cases", type=int, default=20_000, help="random inputs, each of which makes four cases")
+    parser.add_argument("--cases", type=int, default=20_000, help="random inputs, each of which makes four cases, and at times three more")
     parser.add_argument("--seed", type=int, default=random.SystemRandom().randrange(2**32))
     options = parser.parse_args()
     print(f"seed {options.seed}", flush=True)

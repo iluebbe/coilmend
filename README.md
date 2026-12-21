@@ -13,6 +13,7 @@ It adds bytes to a message, so that damage to it shows and can be mended, whethe
 | `mend::mend` | The only codeword that differs from a word in at most `count / 2` places. `None` if there is none, or the word has more than 255 bytes |
 | `code::is_codeword` | Whether a word is a codeword |
 | `gaps::fill` | The only codeword with the bytes that aren't missing, or `None` if there is none, or more than `count` are missing |
+| `mend::mend_torn` | Both at once: the only codeword for which twice the wrong bytes and once the missing ones come to at most `count`. `None` if there is none, if more than `count` bytes are missing, or the word has more than 255 bytes |
 | `code::generator`, `code::remainder` | The two halves of `parity`, to keep the generator for many messages |
 | `field::times`, `field::double`, `field::inverse` | Products in the field of 256 elements |
 
@@ -28,7 +29,7 @@ A codeword may have up to 255 bytes, parity included. Then changing up to `count
 - [x] Prove the contracts of all functions ([`Goals`](coilmend/proofs/Goals.antt))
 - [x] Plant the bugs of [`bugs.py`](tests/bugs.py), and require that the proofs refuse each ([`refused.py`](tests/refused.py))
 - [x] Find damage whose places aren't known, and mend it. What [`mend`](coilmend/specs/Mend.antt) gives is always near ([`mend-sound`](coilmend/proofs/MendLaws.antt)), and it finds a codeword whenever one is ([`mend-complete`](coilmend/proofs/MendLaws.antt))
-- [ ] Mend wrong and missing bytes in one word
+- [x] Mend wrong and missing bytes in one word. What [`mend_torn`](coilmend/specs/Mend.antt) gives is always near ([`mend_torn-sound`](coilmend/proofs/TornLaws.antt)), and it finds a codeword whenever one is ([`mend_torn-complete`](coilmend/proofs/TornLaws.antt))
 
 ## Checks
 
